@@ -1,0 +1,461 @@
+{
+  "name": "R5a - Holiday Calendar",
+  "nodes": [
+    {
+      "id": "939adb39-3653-4282-9cf4-bdbedb80020e",
+      "name": "Monthly 1st 05:10",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "months",
+              "monthsInterval": 1,
+              "triggerAtDayOfMonth": 1,
+              "triggerAtHour": 5,
+              "triggerAtMinute": 10
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "b8c08bc9-e938-4f08-a6ca-78b2d70a7b48",
+      "name": "Get Hebcal",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        224,
+        100
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "https://www.hebcal.com/hebcal",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "v",
+              "value": "1"
+            },
+            {
+              "name": "cfg",
+              "value": "json"
+            },
+            {
+              "name": "maj",
+              "value": "on"
+            },
+            {
+              "name": "min",
+              "value": "on"
+            },
+            {
+              "name": "mod",
+              "value": "on"
+            },
+            {
+              "name": "mf",
+              "value": "on"
+            },
+            {
+              "name": "nx",
+              "value": "off"
+            },
+            {
+              "name": "ss",
+              "value": "off"
+            },
+            {
+              "name": "c",
+              "value": "off"
+            },
+            {
+              "name": "i",
+              "value": "on"
+            },
+            {
+              "name": "start",
+              "value": "={{ $now.setZone('Asia/Jerusalem').minus({ days: 60 }).toISODate() }}"
+            },
+            {
+              "name": "end",
+              "value": "={{ $now.setZone('Asia/Jerusalem').plus({ days: 400 }).toISODate() }}"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "3c57b525-9cb1-4caa-a147-5e8e54757bc8",
+      "name": "Split Items",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1.1,
+      "position": [
+        448,
+        100
+      ],
+      "parameters": {
+        "fieldToSplitOut": "items",
+        "options": {}
+      }
+    },
+    {
+      "id": "f40e9a67-b8db-4443-bc01-19d99eb3e574",
+      "name": "Only Holidays",
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 2.2,
+      "position": [
+        672,
+        100
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.category }}",
+              "rightValue": "holiday",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            },
+            {
+              "leftValue": "={{ /^\\d{4}-\\d{2}-\\d{2}/.test(String($json.date || '')) && !!$json.title }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "a5cfb7bd-cc04-42fe-a840-b84f2dabf038",
+      "name": "Map Holiday",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        896,
+        100
+      ],
+      "parameters": {
+        "mode": "manual",
+        "includeOtherFields": false,
+        "options": {},
+        "assignments": {
+          "assignments": [
+            {
+              "id": "k",
+              "name": "Key",
+              "type": "string",
+              "value": "={{ $json.date.slice(0,10) }}|{{ $json.title }}"
+            },
+            {
+              "id": "h",
+              "name": "Holiday",
+              "type": "string",
+              "value": "={{ $json.date.slice(0,10) + \" \" + String($json.hebrew || $json.title).trim() }}"
+            },
+            {
+              "id": "d",
+              "name": "Date",
+              "type": "string",
+              "value": "={{ $json.date.slice(0,10) }}"
+            },
+            {
+              "id": "he",
+              "name": "Hebrew",
+              "type": "string",
+              "value": "={{ String($json.hebrew || $json.title).trim() }}"
+            },
+            {
+              "id": "t",
+              "name": "Title",
+              "type": "string",
+              "value": "={{ $json.title }}"
+            },
+            {
+              "id": "ty",
+              "name": "Type",
+              "type": "string",
+              "value": "={{ $json.yomtov ? 'Yom Tov' : /^Erev /.test($json.title) ? 'Erev' : /CH['’]{2}M|Hoshana Raba/.test($json.title) ? 'Chol HaMoed' : $json.subcat === 'modern' ? 'Modern' : $json.subcat === 'fast' ? 'Fast' : ['minor','major'].includes($json.subcat) ? 'Minor' : 'Other' }}"
+            },
+            {
+              "id": "di",
+              "name": "Default Impact",
+              "type": "string",
+              "value": "={{ $json.title === 'Yom Kippur' ? 'Closed' : ($json.yomtov || /^Erev /.test($json.title) || /CH['’]{2}M|Hoshana Raba/.test($json.title) || /^(Yom HaAtzma['’]ut|Yom HaZikaron|Yom HaShoah|Tish['’]a B['’]Av|Purim|Lag BaOmer)$/.test($json.title) || /^Chanukah/.test($json.title)) ? 'High' : 'Normal' }}"
+            },
+            {
+              "id": "s",
+              "name": "Source",
+              "type": "string",
+              "value": "Hebcal"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "fcec9d86-e40a-418f-a1f7-2897d9f1f9cb",
+      "name": "Remove Duplicates",
+      "type": "n8n-nodes-base.removeDuplicates",
+      "typeVersion": 2,
+      "position": [
+        1120,
+        100
+      ],
+      "parameters": {
+        "operation": "removeDuplicateInputItems",
+        "compare": "selectedFields",
+        "fieldsToCompare": "Key",
+        "options": {}
+      }
+    },
+    {
+      "id": "6cf84ed3-2568-4e88-8ca7-81a0d063941a",
+      "name": "Upsert Holidays",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        1344,
+        100
+      ],
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "resource": "record",
+        "operation": "upsert",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_DIRECTORY_BASE_ID"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "Holidays"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "matchingColumns": [
+            "Key"
+          ],
+          "value": {},
+          "schema": [
+            {
+              "id": "Key",
+              "displayName": "Key",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Holiday",
+              "displayName": "Holiday",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Date",
+              "displayName": "Date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Hebrew",
+              "displayName": "Hebrew",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Title",
+              "displayName": "Title",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Type",
+              "displayName": "Type",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Default Impact",
+              "displayName": "Default Impact",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Source",
+              "displayName": "Source",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ]
+        },
+        "options": {
+          "typecast": true
+        }
+      }
+    },
+    {
+      "id": "d87a8fa3-2f23-41f4-983f-ec73ea292af0",
+      "name": "Run Now (test)",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        200
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "66e54ada-d9ed-4131-adaf-c1b575195e47",
+      "name": "Sticky Note 5648684b",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        192,
+        0
+      ],
+      "parameters": {
+        "content": "## R5a – Holiday Calendar\nב-1 לכל חודש 05:10: חגים מ-Hebcal (60 יום אחורה עד 400 קדימה) → Directory > Holidays, upsert לפי Key = תאריך|title.\nשורות Manual לא נוגעים בהן (Key אחר).",
+        "color": 4,
+        "width": 1280,
+        "height": 224
+      }
+    }
+  ],
+  "connections": {
+    "Monthly 1st 05:10": {
+      "main": [
+        [
+          {
+            "node": "Get Hebcal",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Hebcal": {
+      "main": [
+        [
+          {
+            "node": "Split Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split Items": {
+      "main": [
+        [
+          {
+            "node": "Only Holidays",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Only Holidays": {
+      "main": [
+        [
+          {
+            "node": "Map Holiday",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Map Holiday": {
+      "main": [
+        [
+          {
+            "node": "Remove Duplicates",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Remove Duplicates": {
+      "main": [
+        [
+          {
+            "node": "Upsert Holidays",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run Now (test)": {
+      "main": [
+        [
+          {
+            "node": "Get Hebcal",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Jerusalem"
+  },
+  "pinData": {}
+}

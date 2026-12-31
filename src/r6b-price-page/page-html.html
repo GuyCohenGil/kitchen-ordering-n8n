@@ -1,0 +1,237 @@
+=<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<title>מחירים וזיכויים</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Heebo:wght@700;800&family=Assistant:wght@400;600;700&display=swap">
+<style>[hidden]{display:none!important}
+:root{--navy:#0B2153;--teal:#04858D;--teal-dark:#037A82;--coral:#F26B4F;--bg:#F7F5F2;--surface:#FFFFFF;--line:#E3E1DC;--ink:#0B2153;--muted:#5A6478;--chip:#E8F3F3;--warn-bg:#FDF0EC;--warn-ink:#9A3A24;--ok-bg:#E6F4EF;--ok-ink:#1E6B4F;--display:"Heebo","Arial",sans-serif;--body:"Assistant","Arial",sans-serif}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0A1327;--surface:#111D38;--line:#23304F;--ink:#EEF1F7;--muted:#A3ADC2;--chip:#0F2E3A;--warn-bg:#3A1F19;--warn-ink:#F6B7A6;--ok-bg:#12352B;--ok-ink:#9FE0C5;--teal-dark:#2BB3BB;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0A1327;--surface:#111D38;--line:#23304F;--ink:#EEF1F7;--muted:#A3ADC2;--chip:#0F2E3A;--warn-bg:#3A1F19;--warn-ink:#F6B7A6;--ok-bg:#12352B;--ok-ink:#9FE0C5;--teal-dark:#2BB3BB;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--body);font-size:17px;line-height:1.5}
+.wrap{max-width:560px;margin:0 auto;padding:12px max(16px,env(safe-area-inset-left,0px)) 96px}
+h1,h2,h3{font-family:var(--display);margin:0;text-wrap:balance}
+h1{font-size:22px;font-weight:800} h2{font-size:18px;font-weight:700} h3{font-size:17px;font-weight:700}
+button,input,select,textarea{font:inherit;color:inherit}
+:is(button,a,select,input,textarea):focus-visible{outline:3px solid var(--coral);outline-offset:2px}
+.num{font-variant-numeric:tabular-nums;unicode-bidi:isolate}
+.top{display:grid;gap:8px;padding-block:6px 10px}
+.who{display:grid;gap:4px;font-size:14px;color:var(--muted);font-weight:600}
+.tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;position:sticky;top:0;background:var(--bg);padding-block:8px;z-index:2}
+.tab{min-height:44px;border-radius:999px;border:1px solid var(--line);background:var(--surface);font-weight:700;font-size:15px;cursor:pointer}
+.tab[aria-selected="true"]{background:var(--teal-dark);border-color:var(--teal-dark);color:#fff}
+.tab .count{font-variant-numeric:tabular-nums}
+.empty{color:var(--muted);text-align:center;padding:28px 8px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px 14px;display:grid;gap:10px;margin-bottom:12px}
+.head{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}
+.sub{color:var(--muted);font-size:14px}
+.kv{display:grid;grid-template-columns:1fr 1fr;gap:6px 12px;font-size:15px}
+.kv div{display:grid}
+.kv small{color:var(--muted);font-size:13px}
+.kv b{font-size:17px}
+.up{color:var(--warn-ink)}
+.chip{display:inline-block;font-size:13px;font-weight:700;padding:1px 8px;border-radius:999px;background:var(--warn-bg);color:var(--warn-ink)}
+.chip.ok{background:var(--ok-bg);color:var(--ok-ink)}
+.chip.soft{background:var(--chip);color:var(--ink)}
+.rows{display:grid;gap:4px;font-size:14px;margin:0;padding:0;list-style:none}
+.rows li{display:flex;justify-content:space-between;gap:8px;border-top:1px dashed var(--line);padding-top:4px}
+.btns{display:grid;gap:8px}
+.btns.two{grid-template-columns:1fr 1fr}
+.btn{min-height:48px;border-radius:12px;border:1px solid var(--line);background:var(--surface);font-weight:700;font-size:16px;cursor:pointer;text-align:center;text-decoration:none;display:flex;align-items:center;justify-content:center;padding:6px 10px;color:var(--ink)}
+.btn.primary{background:var(--teal-dark);border-color:var(--teal-dark);color:#fff}
+.btn.warn{background:var(--warn-ink);border-color:var(--warn-ink);color:var(--surface)}
+.btn:disabled{opacity:.55;cursor:default}
+.link{border:0;background:none;color:var(--teal-dark);font-weight:600;padding:0;min-height:36px;cursor:pointer;text-decoration:underline;text-underline-offset:3px;font-size:15px}
+label{display:grid;gap:4px;font-size:14px;color:var(--muted);font-weight:600}
+input,select,textarea{width:100%;min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:8px 10px;font-size:17px;color:var(--ink)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.total{font-size:20px;font-weight:800;font-family:var(--display)}
+.credit{border-top:1px solid var(--line);padding-top:8px;display:grid;gap:6px}
+.credit .line1{display:flex;justify-content:space-between;gap:8px}
+.msg{position:fixed;inset-inline:0;bottom:0;background:var(--surface);border-top:1px solid var(--line);padding:10px max(16px,env(safe-area-inset-left,0px)) calc(10px + env(safe-area-inset-bottom,0px));font-size:15px;min-height:1em}
+.msg .in{max-width:560px;margin:0 auto}
+.msg.err{color:var(--warn-ink)} .msg.good{color:var(--ok-ink)}
+details summary{cursor:pointer;color:var(--teal-dark);font-weight:600;font-size:15px}
+</style>
+</head>
+<body>
+<main class="wrap">
+  <div class="top">
+    <h1 id="title">מחירים</h1>
+    <label class="who">מי מאשר<select id="reviewer"></select></label>
+  </div>
+  <div class="tabs" role="tablist">
+    <button class="tab" role="tab" id="tab-pending" aria-controls="pane-pending" aria-selected="true" type="button">לטיפול <span class="count" id="c-pending"></span></button>
+    <button class="tab" role="tab" id="tab-credits" aria-controls="pane-credits" aria-selected="false" type="button">זיכויים <span class="count" id="c-credits"></span></button>
+    <button class="tab" role="tab" id="tab-prices" aria-controls="pane-prices" aria-selected="false" type="button">מחירים</button>
+  </div>
+  <section id="pane-pending" role="tabpanel" aria-labelledby="tab-pending"></section>
+  <section id="pane-credits" role="tabpanel" aria-labelledby="tab-credits" hidden></section>
+  <section id="pane-prices" role="tabpanel" aria-labelledby="tab-prices" hidden></section>
+</main>
+<div class="msg" id="msg" role="status" aria-live="polite" hidden><div class="in" id="msgText"></div></div>
+<script>
+const DATA = {{ $json.dataJson }};
+const STATUS_HE = {'Increase':'עלייה','Above Range':'מעל הטווח','Above Agreed':'מעל המוסכם','OK':'תקין','Decrease':'ירידה','Below Range':'מתחת לטווח','Below Agreed':'מתחת למוסכם','New':'חדש'};
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const money = v => v == null ? '–' : '₪' + Number(v).toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+const money0 = v => v == null ? '–' : '₪' + Math.round(v).toLocaleString('en-US');
+const fmtDate = s => s ? String(s).slice(8, 10) + '/' + String(s).slice(5, 7) : '';
+const pct = v => v == null ? '' : (v > 0 ? '+' : '') + v + '%';
+const $ = id => document.getElementById(id);
+
+document.title = 'מחירים – ' + (DATA.businessName || '');
+$('title').textContent = 'מחירים' + (DATA.businessName ? ' – ' + DATA.businessName : '');
+const who = $('reviewer');
+who.innerHTML = '<option value="">בחרו</option>' + DATA.reviewers.map(n => '<option>' + esc(n) + '</option>').join('');
+try { const saved = localStorage.getItem('pricesReviewer'); if (saved && DATA.reviewers.includes(saved)) who.value = saved; } catch (e) {}
+if (DATA.reviewers.length === 1) who.value = DATA.reviewers[0];
+who.addEventListener('change', () => { try { localStorage.setItem('pricesReviewer', who.value); } catch (e) {} });
+
+function showMsg(text, kind) {
+  const m = $('msg'); m.hidden = false; m.className = 'msg ' + (kind || ''); $('msgText').textContent = text;
+}
+
+// ---------- tabs ----------
+const TABS = ['pending', 'credits', 'prices'];
+function selectTab(name) {
+  for (const t of TABS) {
+    $('tab-' + t).setAttribute('aria-selected', String(t === name));
+    $('pane-' + t).hidden = t !== name;
+  }
+  try { history.replaceState(null, '', location.pathname + location.search + '#' + name); } catch (e) {}
+}
+for (const t of TABS) $('tab-' + t).addEventListener('click', () => selectTab(t));
+$('c-pending').textContent = DATA.pending.length ? '(' + DATA.pending.length + ')' : '';
+$('c-credits').textContent = DATA.credits.length ? '(' + DATA.credits.reduce((s, g) => s + g.credits.length, 0) + ')' : '';
+
+// ---------- 1. pending ----------
+function baseText(p) {
+  if (p.refType === 'Range Manual' || p.refType === 'Range Inferred') return money(p.rangeMin) + ' עד ' + money(p.rangeMax);
+  return money(p.ref);
+}
+function renderPending() {
+  const pane = $('pane-pending');
+  if (!DATA.pending.length) { pane.innerHTML = '<p class="empty">אין מחירים שמחכים להחלטה.</p>'; return; }
+  pane.innerHTML = DATA.pending.map((p, i) => {
+    const vol = p.mode === 'Volatile';
+    return '<article class="card" data-item="' + esc(p.itemId) + '">' +
+      '<div class="head"><h3>' + esc(p.name) + '</h3><span class="sub">' + esc(p.supplierName) + '</span></div>' +
+      '<div class="kv">' +
+        '<div><small>מחיר אחרון</small><b class="num up">' + money(p.lastPaid) + '</b><small>ל' + esc(p.unit) + ' ' + esc(pct(p.diffPct)) + '</small></div>' +
+        '<div><small>' + (vol ? 'טווח' : 'בסיס') + '</small><b class="num">' + baseText(p) + '</b></div>' +
+        '<div><small>השפעה בחודש</small><b class="num">' + (p.monthly != null ? money0(p.monthly) : '–') + '</b></div>' +
+        '<div><small>מסמכים</small><b class="num">' + p.rows.length + '</b></div>' +
+      '</div>' +
+      '<ul class="rows">' + p.rows.map(r => '<li><span>' + esc(fmtDate(r.date)) + ' ' + esc(r.doc) + '</span><span class="num">' + money(r.paid) + ' <span class="chip">' + esc(STATUS_HE[r.status] || r.status) + '</span></span></li>').join('') + '</ul>' +
+      '<div class="btns">' +
+        '<button class="btn primary" type="button" data-act="accept">לקבל את המחיר</button>' +
+        (vol
+          ? '<details><summary>לקבל ולעדכן טווח</summary><div class="grid2" style="margin-top:8px"><label>מינימום ₪<input inputmode="decimal" data-f="min" value="' + esc(p.rangeMin != null ? p.rangeMin : '') + '"></label><label>מקסימום ₪<input inputmode="decimal" data-f="max" value="' + esc(p.lastPaid != null ? p.lastPaid : '') + '"></label></div><button class="btn" type="button" data-act="acceptRange" style="margin-top:8px;width:100%">לקבל ולעדכן טווח</button></details>'
+          : '<button class="btn" type="button" data-act="acceptAgreed">לקבל ולקבוע כמחיר מוסכם</button>') +
+        '<button class="btn warn" type="button" data-act="dispute">לבקש זיכוי</button>' +
+      '</div></article>';
+  }).join('');
+}
+
+// ---------- 2. credits ----------
+function renderCredits() {
+  const pane = $('pane-credits');
+  if (!DATA.credits.length) { pane.innerHTML = '<p class="empty">אין זיכויים פתוחים.</p>'; return; }
+  pane.innerHTML = DATA.credits.map(g => {
+    const open = g.credits.filter(c => c.status === 'Open').length;
+    const link = g.channel === 'Email' && g.mailto ? '<a class="btn" data-open="mail" href="' + esc(g.mailto) + '">פתיחה במייל</a>'
+      : g.whatsapp ? '<a class="btn" data-open="wa" target="_blank" rel="noopener" href="' + esc(g.whatsapp) + '">פתיחה ב-WhatsApp</a>'
+      : g.mailto ? '<a class="btn" data-open="mail" href="' + esc(g.mailto) + '">פתיחה במייל</a>'
+      : '<span class="sub">אין טלפון או מייל לספק ב-Suppliers.</span>';
+    return '<article class="card" data-supplier="' + esc(g.supplierId) + '">' +
+      '<div class="head"><h3>' + esc(g.name) + '</h3><span class="total num">' + money(g.total) + '</span></div>' +
+      '<div class="sub">לפני מע"מ. ' + (open ? open + ' פתוחים, עוד לא נשלחו' : 'כולם נשלחו לספק') + '</div>' +
+      '<details><summary>הנוסח לספק</summary><p style="white-space:pre-wrap;font-size:15px;margin:8px 0 0">' + esc(g.message) + '</p></details>' +
+      '<div class="btns two">' + link + '<button class="btn primary" type="button" data-act="markSent"' + (open ? '' : ' disabled') + '>סימון שנשלח</button></div>' +
+      g.credits.map(c => '<div class="credit" data-credit="' + esc(c.id) + '">' +
+        '<div class="line1"><b>' + esc(c.itemName) + '</b><span class="num">' + money(c.amount) + '</span></div>' +
+        '<div class="sub">' + esc(c.docLabel) + ': <span class="num">' + c.qty + '</span> ' + esc(c.unit) + ', חויב <span class="num">' + money(c.paid) + '</span> במקום <span class="num">' + money(c.expected) + '</span> ' +
+          '<span class="chip ' + (c.status === 'Open' ? '' : 'soft') + '">' + (c.status === 'Open' ? 'פתוח' : 'נשלח ' + esc(fmtDate(c.requestedAt))) + '</span></div>' +
+        '<div class="btns two"><button class="btn" type="button" data-act="credited">התקבל זיכוי</button><button class="btn" type="button" data-act="dropAsk">ויתור</button></div>' +
+        '<div data-drop hidden><label>למה מוותרים<input data-f="reason" maxlength="300"></label><button class="btn warn" type="button" data-act="drop" style="margin-top:8px;width:100%">לוותר על הזיכוי</button></div>' +
+      '</div>').join('') +
+      '</article>';
+  }).join('');
+}
+
+// ---------- 3. prices ----------
+function renderPrices() {
+  const pane = $('pane-prices');
+  if (!DATA.prices.length) { pane.innerHTML = '<p class="empty">אין פריטים פעילים.</p>'; return; }
+  pane.innerHTML = '<p class="sub">שינוי כאן חל על מסמכים מעכשיו. מסמכים שכבר נבדקו לא מחושבים מחדש.</p>' + DATA.prices.map(p => {
+    const vol = p.mode === 'Volatile';
+    return '<article class="card" data-item="' + esc(p.id) + '">' +
+      '<div class="head"><h3>' + esc(p.name) + '</h3><span class="sub">' + esc(p.supplierName) + ' · ' + esc(p.unit) + '</span></div>' +
+      '<div class="sub">עלות נוכחית: <b class="num">' + money(p.currentCost) + '</b> ל' + esc(p.unit) + (p.currentCostDate ? ' (' + esc(fmtDate(p.currentCostDate)) + ')' : '') + '</div>' +
+      '<details><summary>' + (p.agreedPrice ? 'מוסכם ' + money(p.agreedPrice) + (p.agreedUnit ? ' ל' + esc(p.agreedUnit) : '') + (p.agreedUntil ? ' עד ' + esc(fmtDate(p.agreedUntil)) : '') : (p.rangeMax ? 'טווח ' + money(p.rangeMin) + ' עד ' + money(p.rangeMax) : 'עריכה')) + ' · ' + (vol ? 'משתנה' : 'קבוע') + '</summary>' +
+        '<div style="display:grid;gap:10px;margin-top:8px">' +
+        '<label>סוג מחיר<select data-f="priceMode"><option value=""' + (p.priceMode ? '' : ' selected') + '>לפי הספק (' + (vol ? 'משתנה' : 'קבוע') + ')</option><option value="Fixed"' + (p.priceMode === 'Fixed' ? ' selected' : '') + '>קבוע</option><option value="Volatile"' + (p.priceMode === 'Volatile' ? ' selected' : '') + '>משתנה (טווח)</option></select></label>' +
+        '<div class="grid2"><label>מחיר מוסכם ₪<input inputmode="decimal" data-f="agreedPrice" value="' + esc(p.agreedPrice != null ? p.agreedPrice : '') + '"></label>' +
+        '<label>ליחידה<input data-f="agreedUnit" placeholder="' + esc(p.unit) + '" value="' + esc(p.agreedUnit) + '"></label></div>' +
+        '<label>בתוקף עד<input type="date" data-f="agreedUntil" value="' + esc(p.agreedUntil) + '"></label>' +
+        '<div class="grid2"><label>טווח מינימום ₪<input inputmode="decimal" data-f="rangeMin" value="' + esc(p.rangeMin != null ? p.rangeMin : '') + '"></label>' +
+        '<label>טווח מקסימום ₪<input inputmode="decimal" data-f="rangeMax" value="' + esc(p.rangeMax != null ? p.rangeMax : '') + '"></label></div>' +
+        '<label>עלות נוכחית ₪ ל' + esc(p.unit) + '<input inputmode="decimal" data-f="currentCost" value="' + esc(p.currentCost != null ? p.currentCost : '') + '"></label>' +
+        '<button class="btn primary" type="button" data-act="saveItem">שמירה</button></div></details>' +
+      '</article>';
+  }).join('');
+}
+
+// ---------- actions ----------
+async function send(body, btn) {
+  if (!who.value) { showMsg('בחרו מי מאשר (למעלה).', 'err'); who.focus(); return; }
+  const all = document.querySelectorAll('button[data-act]');
+  all.forEach(b => b.disabled = true);
+  showMsg('שומר…');
+  try {
+    const r = await fetch(location.pathname, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(Object.assign({ t: DATA.t, reviewer: who.value }, body)) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok || !j.ok) { showMsg(j.error || 'השמירה נכשלה. נסו שוב.', 'err'); all.forEach(b => b.disabled = false); return; }
+    showMsg(j.message || 'נשמר.', 'good');
+    setTimeout(() => location.reload(), 900);
+  } catch (e) {
+    showMsg('אין חיבור. נסו שוב.', 'err'); all.forEach(b => b.disabled = false);
+  }
+}
+document.addEventListener('click', ev => {
+  const b = ev.target.closest('button[data-act]');
+  if (!b) return;
+  const act = b.dataset.act;
+  const item = b.closest('[data-item]');
+  const credit = b.closest('[data-credit]');
+  const supplier = b.closest('[data-supplier]');
+  if (act === 'dropAsk') { const box = credit.querySelector('[data-drop]'); box.hidden = !box.hidden; if (!box.hidden) box.querySelector('input').focus(); return; }
+  if (act === 'accept' || act === 'acceptAgreed' || act === 'dispute') return send({ action: act, itemId: item.dataset.item }, b);
+  if (act === 'acceptRange') return send({ action: act, itemId: item.dataset.item, min: item.querySelector('[data-f="min"]').value, max: item.querySelector('[data-f="max"]').value }, b);
+  if (act === 'markSent') return send({ action: act, supplierId: supplier.dataset.supplier }, b);
+  if (act === 'credited') return send({ action: act, creditId: credit.dataset.credit }, b);
+  if (act === 'drop') {
+    const reason = credit.querySelector('[data-f="reason"]').value.trim();
+    if (!reason) { showMsg('כתבו למה מוותרים.', 'err'); return; }
+    return send({ action: act, creditId: credit.dataset.credit, reason }, b);
+  }
+  if (act === 'saveItem') {
+    const v = f => item.querySelector('[data-f="' + f + '"]').value.trim();
+    return send({ action: act, itemId: item.dataset.item, item: { priceMode: v('priceMode'), agreedPrice: v('agreedPrice'), agreedUnit: v('agreedUnit'),
+      agreedUntil: v('agreedUntil'), rangeMin: v('rangeMin'), rangeMax: v('rangeMax'), currentCost: v('currentCost') } }, b);
+  }
+});
+
+renderPending(); renderCredits(); renderPrices();
+const start = (location.hash || '').slice(1);
+selectTab(TABS.includes(start) ? start : (DATA.pending.length || !DATA.credits.length ? 'pending' : 'credits'));
+</script>
+</body>
+</html>

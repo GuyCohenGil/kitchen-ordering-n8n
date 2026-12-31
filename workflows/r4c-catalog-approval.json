@@ -1,0 +1,1468 @@
+{
+  "name": "R4c - Catalog Approval",
+  "nodes": [
+    {
+      "id": "dae0f693-bfec-4a7d-8580-3581f45f1da1",
+      "name": "Open Catalog Page",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.2,
+      "position": [
+        0,
+        300
+      ],
+      "parameters": {
+        "httpMethod": [
+          "GET",
+          "POST"
+        ],
+        "path": "pilot-catalog/:r",
+        "responseMode": "responseNode",
+        "options": {
+          "ignoreBots": true
+        },
+        "multipleMethods": true
+      }
+    },
+    {
+      "id": "12f8255d-71a8-4829-8ccc-f65f68cfb8ea",
+      "name": "Read Link",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        224,
+        100
+      ],
+      "parameters": {
+        "mode": "manual",
+        "includeOtherFields": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "a0",
+              "name": "r",
+              "type": "string",
+              "value": "={{ String($json.params?.r ?? '').toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 40) }}"
+            },
+            {
+              "id": "a1",
+              "name": "b",
+              "type": "string",
+              "value": "={{ /^rec[A-Za-z0-9]{14}$/.test(String($json.query?.b ?? '')) ? $json.query?.b : '' }}"
+            },
+            {
+              "id": "a2",
+              "name": "t",
+              "type": "string",
+              "value": "={{ /^[a-z0-9]{20,40}$/.test(String($json.query?.t ?? '')) ? $json.query.t : '' }}"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "ba64abdb-fa98-4d2c-a490-e046ff9c5d93",
+      "name": "Find Restaurant",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        448,
+        100
+      ],
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "resource": "record",
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_DIRECTORY_BASE_ID",
+          "cachedResultName": "Kitchen Ordering – Directory"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "Restaurants",
+          "cachedResultName": "Restaurants"
+        },
+        "filterByFormula": "=AND({Active}, {Code} = '{{ String($('Read Link').first().json.restaurant ?? $('Read Link').first().json.r ?? '').toLowerCase().replace(/[^a-z0-9-]/g, '') || 'none' }}')",
+        "returnAll": false,
+        "limit": 1,
+        "options": {}
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "294c2446-0550-4982-b65b-1c0183c95e33",
+      "name": "Restaurant Found?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        672,
+        100
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "leftValue": "={{ !!$json.fields?.['Base ID'] }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "d439166f-4d67-469a-af95-a09dfa302bc4",
+      "name": "Get Batch",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        896,
+        0
+      ],
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "resource": "record",
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Find Restaurant').first().json.fields?.['Base ID'] || 'none' }}"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ 'Onboarding Batches' }}"
+        },
+        "filterByFormula": "=RECORD_ID() = '{{ $('Read Link').first().json.b || 'none' }}'",
+        "returnAll": true,
+        "options": {}
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "bf90fa7b-5065-4e0a-816f-7c8d6e11cc4a",
+      "name": "Get Proposals",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        1120,
+        0
+      ],
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "resource": "record",
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Find Restaurant').first().json.fields?.['Base ID'] || 'none' }}"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ 'Proposed Suppliers' }}"
+        },
+        "filterByFormula": "=FIND('{{ $('Get Batch').first().json.fields?.Batch || '#none#' }}', ARRAYJOIN({Batch}))",
+        "returnAll": true,
+        "options": {}
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "add32718-d806-43fe-b625-96cda063405c",
+      "name": "Get Reviewers",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        1344,
+        0
+      ],
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "resource": "record",
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Find Restaurant').first().json.fields?.['Base ID'] || 'none' }}"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "Staff"
+        },
+        "filterByFormula": "AND({Active}, {Role} = 'Admin')",
+        "returnAll": true,
+        "options": {}
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "f573485b-9f8d-4d88-8990-8a9e7aff5d0e",
+      "name": "Build Page Data",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1568,
+        100
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "// ---------- R4c GET: data for the approval page ----------\nconst sel = v => v && typeof v === 'object' ? v.name : (v || '');\n// nodes after \"Restaurant Found?\" do not run for an unknown restaurant\nconst all = n => { try { return $(n).all().map(i => i.json).filter(r => r && r.id); } catch (e) { return []; } };\nconst link = $('Read Link').first().json;\nconst rest = ($('Find Restaurant').first().json || {}).fields || {};\nconst batch = all('Get Batch').find(r => r.id === link.b);\nconst bf = batch ? batch.fields : {};\nlet data = { ok: false };\nif (batch && link.t && bf.Token === link.t && ['Ready', 'Approved'].includes(sel(bf.Status))) {\n  const props = all('Get Proposals').filter(r => (r.fields.Batch || []).includes(batch.id));\n  data = {\n    ok: true, t: link.t, b: batch.id, restaurant: rest.Name || rest.Code || '', status: sel(bf.Status),\n    approvedBy: bf['Approved By'] || '', period: bf.Period || '', docsRead: bf['Docs Read'] ?? null,\n    batchNotes: String(bf.Notes || '').split('\\n').filter(Boolean).slice(0, 40),\n    suppliers: props.map(r => {\n      let c = {};\n      try { c = JSON.parse(r.fields['Catalog JSON'] || '{}'); } catch (e) {}\n      return {\n        id: r.id, status: sel(r.fields.Status), existing: !!(r.fields['Existing Supplier'] || [])[0],\n        existingName: c.existingSupplierName || '', name: c.name || r.fields['Supplier Name'] || '',\n        taxId: c.taxId || r.fields['Tax ID'] || '', category: c.category || '', orderDays: c.orderDaysSuggested || [],\n        deliveryDays: c.deliveryDays || [], lead: c.leadDaysSuggested ?? 1, docs: c.docs ?? null, notes: c.notes || [],\n        items: (c.items || []).map(i => ({\n          key: i.key, name: i.name || '', aliases: i.aliases || [], storage: i.storage || '', countUnit: i.countUnit || '',\n          packName: i.packName || '', packSize: i.packSize ?? null, dailyUsage: i.dailyUsage ?? null, notes: i.notes || [],\n          existing: i.existingItemName || '', deliveries: i.deliveries || 0, total: i.totalPurchased ?? null,\n          purchaseUnit: i.purchaseUnit || '', lastPrice: i.lastPrice ?? null,\n        })),\n      };\n    }).sort((a, b) => b.items.length - a.items.length),\n    reviewers: all('Get Reviewers').map(r => r.fields.Name).filter(Boolean),\n  };\n}\nreturn [{ json: { ok: data.ok, dataJson: JSON.stringify(data).replace(/</g, '\\\\u003c') } }];\n"
+      }
+    },
+    {
+      "id": "d0a3b545-49f0-4e96-8bd3-d761cfc6f5ca",
+      "name": "Catalog Page HTML",
+      "type": "n8n-nodes-base.html",
+      "typeVersion": 1.2,
+      "position": [
+        1792,
+        100
+      ],
+      "parameters": {
+        "operation": "generateHtmlTemplate",
+        "html": "=<!doctype html>\n<html lang=\"he\" dir=\"rtl\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1, viewport-fit=cover\">\n<meta name=\"robots\" content=\"noindex, nofollow\">\n<meta name=\"referrer\" content=\"no-referrer\">\n<title>קטלוג מוצע</title>\n<link rel=\"preconnect\" href=\"https://fonts.googleapis.com\">\n<link rel=\"stylesheet\" href=\"https://fonts.googleapis.com/css2?family=Heebo:wght@700;800&family=Assistant:wght@400;600;700&display=swap\">\n<style>[hidden]{display:none!important}\n:root{--navy:#0B2153;--teal:#04858D;--teal-dark:#037A82;--coral:#F26B4F;--bg:#F7F5F2;--surface:#FFFFFF;--line:#E3E1DC;--ink:#0B2153;--muted:#5A6478;--warn-bg:#FDF0EC;--warn-ink:#9A3A24;--ok-bg:#E6F4EF;--ok-ink:#1E6B4F;--display:\"Heebo\",\"Arial\",sans-serif;--body:\"Assistant\",\"Arial\",sans-serif}\n@media (prefers-color-scheme:dark){:root:not([data-theme=\"light\"]){--bg:#0A1327;--surface:#111D38;--line:#23304F;--ink:#EEF1F7;--muted:#A3ADC2;--warn-bg:#3A1F19;--warn-ink:#F6B7A6;--ok-bg:#12352B;--ok-ink:#9FE0C5;--teal-dark:#2BB3BB;color-scheme:dark} }\n:root[data-theme=\"dark\"]{--bg:#0A1327;--surface:#111D38;--line:#23304F;--ink:#EEF1F7;--muted:#A3ADC2;--warn-bg:#3A1F19;--warn-ink:#F6B7A6;--ok-bg:#12352B;--ok-ink:#9FE0C5;--teal-dark:#2BB3BB;color-scheme:dark}\n*{box-sizing:border-box}\nbody{margin:0;background:var(--bg);color:var(--ink);font-family:var(--body);font-size:17px;line-height:1.5}\n.wrap{max-width:640px;margin:0 auto;padding:12px max(16px,env(safe-area-inset-left,0px)) 190px}\nh1{font-family:var(--display);margin:0;font-size:22px;font-weight:800;text-wrap:balance}\nbutton,input,select,textarea{font:inherit;color:inherit}\n:is(button,a,select,input,textarea,summary):focus-visible{outline:3px solid var(--coral);outline-offset:2px}\n.num{font-variant-numeric:tabular-nums}\n.top{display:grid;gap:6px;padding-block:6px 10px}\n.meta{color:var(--muted);font-size:14px}\n.notice{background:var(--warn-bg);color:var(--warn-ink);border-radius:12px;padding:10px 14px;font-size:15px;margin-block:10px}\n.notice.ok{background:var(--ok-bg);color:var(--ok-ink)}\ndetails.more{font-size:14px;color:var(--muted);margin-block:6px 12px}\ndetails.more summary{cursor:pointer;font-weight:600}\ndetails.more ul{margin:6px 0;padding-inline-start:18px}\n.sup{background:var(--surface);border:1px solid var(--line);border-radius:14px;margin-bottom:14px}\n.sup>summary{list-style:none;cursor:pointer;padding:12px 14px;display:flex;justify-content:space-between;gap:8px;align-items:baseline}\n.sup>summary::-webkit-details-marker{display:none}\n.sup>summary b{font-family:var(--display);font-size:19px}\n.sup>summary small{color:var(--muted);font-size:14px;white-space:nowrap}\n.sup.off>summary b{text-decoration:line-through;opacity:.6}\n.body{padding:0 14px 14px;display:grid;gap:10px}\n.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px 10px}\n.grid .wide{grid-column:1/-1}\nlabel.f{display:grid;gap:3px;font-size:13px;color:var(--muted);font-weight:600}\ninput.v,select,textarea{width:100%;min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:8px 10px;font-size:17px;color:var(--ink)}\ntextarea{min-height:70px;resize:vertical}\ninput.v:disabled{opacity:.6}\n.bad{border-color:var(--coral)!important;background:var(--warn-bg)!important}\n.days{display:flex;flex-wrap:wrap;gap:6px}\n.days label{display:flex;gap:4px;align-items:center;border:1px solid var(--line);border-radius:999px;padding:4px 10px;font-size:15px;background:var(--bg);cursor:pointer}\n.days input{width:18px;height:18px}\n.check{display:flex;gap:8px;align-items:center;font-weight:600}\n.check input{width:24px;height:24px;flex:none}\n.note{font-size:14px;color:var(--warn-ink)}\n.note ul{margin:0;padding-inline-start:18px}\n.facts{color:var(--muted);font-size:14px}\n.item{border:1px solid var(--line);border-radius:12px;padding:10px 12px;display:grid;gap:8px;background:var(--bg)}\n.item.need{border-color:var(--coral)}\n.item.off{opacity:.55}\n.item.off .grid,.item.off .al{display:none}\n.item .head{display:flex;gap:8px;align-items:center}\n.item .head input.v{background:var(--surface)}\n.tag{font-size:13px;font-weight:700;padding:1px 8px;border-radius:999px;background:var(--ok-bg);color:var(--ok-ink);white-space:nowrap}\n.tag.w{background:var(--warn-bg);color:var(--warn-ink)}\n.al summary{font-size:14px;color:var(--muted);cursor:pointer}\n.bar{position:fixed;inset-inline:0;bottom:0;background:var(--surface);border-top:1px solid var(--line);padding:10px max(16px,env(safe-area-inset-left,0px)) calc(10px + env(safe-area-inset-bottom,0px))}\n.bar .in{max-width:640px;margin:0 auto;display:grid;gap:8px}\n.bar label{display:grid;gap:4px;font-size:14px;color:var(--muted);font-weight:600}\n.btn{min-height:52px;border-radius:12px;border:1px solid var(--teal-dark);background:var(--teal-dark);color:#fff;font-weight:700;font-size:18px;cursor:pointer}\n.btn:disabled{opacity:.55;cursor:default}\n#msg{font-size:15px;min-height:1em}\n</style>\n</head>\n<body>\n<main class=\"wrap\" id=\"app\"></main>\n<div class=\"bar\" id=\"bar\" hidden><div class=\"in\">\n  <label>מי מאשר<select id=\"reviewer\"></select></label>\n  <button class=\"btn\" id=\"save\" type=\"button\">אישור והקמה</button>\n  <div id=\"msg\" role=\"status\" aria-live=\"polite\"></div>\n</div></div>\n<script>\nconst DATA = {{ $json.dataJson }};\nconst DAYS = ['ראשון','שני','שלישי','רביעי','חמישי','שישי','שבת'];\nconst CATS = ['ירקות ופירות','בשר ועוף','דגים','מוצרי חלב','יבשים','אחר'];\nconst STORAGES = ['חדר ירקות','מקרר','מקפיא','מחסן יבש'];\nconst BASE = ['ק\"ג','ליטר','יחידה'];\nconst app = document.getElementById('app');\nconst esc = s => String(s == null ? '' : s).replace(/[&<>\"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',\"'\":'&#39;'}[c]));\nconst fmt = v => v == null || v === '' || !isFinite(v) ? '' : String(Math.round(v * 100) / 100);\nconst num = s => { const t = String(s == null ? '' : s).trim().replace(',', '.'); return t === '' ? null : Number(t); };\nconst opts = (list, cur, empty) => (empty ? '<option value=\"\">' + empty + '</option>' : '') + list.map(x => '<option' + (x === cur ? ' selected' : '') + '>' + esc(x) + '</option>').join('');\n\nif (!DATA.ok) {\n  app.innerHTML = '<div class=\"top\"><h1>הקישור לא תקין</h1><p>ייתכן שהקישור שונה או שהוחלף בהעלאה חדשה. פתחו את הקישור מההתראה האחרונה.</p></div>';\n} else {\n  const done = DATA.status === 'Approved';\n  const head = '<div class=\"top\"><h1>קטלוג מוצע מהמסמכים</h1><div class=\"meta\">' + esc(DATA.restaurant) +\n    (DATA.period ? ' · ' + esc(DATA.period) : '') + (DATA.docsRead != null ? ' · ' + esc(DATA.docsRead) + ' מסמכים' : '') + '</div></div>';\n  const more = DATA.batchNotes.length ? '<details class=\"more\"><summary>מסמכים שדולגו והערות (' + DATA.batchNotes.length + ')</summary><ul>' +\n    DATA.batchNotes.map(n => '<li>' + esc(n) + '</li>').join('') + '</ul></details>' : '';\n  if (done) {\n    app.innerHTML = head + '<div class=\"notice ok\">הקטלוג כבר אושר' + (DATA.approvedBy ? ' ע\"י ' + esc(DATA.approvedBy) : '') + '. הספקים והפריטים נמצאים ב-Airtable.</div>' +\n      DATA.suppliers.map(s => '<div class=\"sup\"><summary><b>' + esc(s.name) + '</b><small>' + (s.status === 'Approved' ? 'הוקם' : 'לא הוקם') + '</small></summary></div>').join('');\n  } else {\n    const itemRow = (it, si, ii) => {\n      const keep = !it.existing && it.total > 0;\n      const pack = it.packName && !BASE.includes(it.packName) ? it.packName : '';\n      const isPack = pack && it.countUnit === pack;\n      const unitSel = '<option value=\"\">— לבחור —</option>' + BASE.map(u => '<option' + (u === it.countUnit ? ' selected' : '') + '>' + u + '</option>').join('') +\n        (pack ? '<option value=\"__pack\"' + (isPack ? ' selected' : '') + '>' + esc(pack) + ' – סופרים ב' + esc(pack) + '</option>' : '');\n      const need = !it.countUnit;\n      const facts = [];\n      if (it.total != null && it.total > 0) facts.push('נקנה ' + fmt(it.total) + ' ' + esc(it.purchaseUnit || 'יח׳') + ' ב-' + it.deliveries + ' אספקות');\n      if (it.lastPrice != null) facts.push('מחיר אחרון ₪' + fmt(it.lastPrice));\n      return '<div class=\"item' + (keep ? '' : ' off') + (need ? ' need' : '') + '\" data-s=\"' + si + '\" data-i=\"' + ii + '\">' +\n        '<div class=\"head\"><label class=\"check\"><input type=\"checkbox\" data-keep' + (keep ? ' checked' : '') + ' aria-label=\"להקים ' + esc(it.name) + '\"></label>' +\n        '<input class=\"v\" data-name value=\"' + esc(it.name) + '\" aria-label=\"שם הפריט\">' +\n        (it.existing ? '<span class=\"tag\">קיים</span>' : (need ? '<span class=\"tag w\">חסרה יחידה</span>' : '')) + '</div>' +\n        (facts.length ? '<div class=\"facts\">' + facts.join(' · ') + (it.existing ? ' · כבר קיים: ' + esc(it.existing) : '') + '</div>' : '') +\n        (it.notes.length ? '<div class=\"note\"><ul>' + it.notes.map(n => '<li>' + esc(n) + '</li>').join('') + '</ul></div>' : '') +\n        '<div class=\"grid\">' +\n          '<label class=\"f\">מקום אחסון<select data-storage>' + opts(STORAGES, it.storage, '—') + '</select></label>' +\n          '<label class=\"f\">סופרים ב<select data-unit>' + unitSel + '</select></label>' +\n          '<label class=\"f\">שם אריזה מהספק<input class=\"v\" data-pack value=\"' + esc(it.packName) + '\"></label>' +\n          '<label class=\"f\"><span>כמה <span data-ulabel></span> באריזה</span><input class=\"v num\" inputmode=\"decimal\" data-size value=\"' + esc(fmt(it.packSize)) + '\"></label>' +\n          '<label class=\"f\">צריכה יומית (הערכה)<input class=\"v num\" inputmode=\"decimal\" data-usage></label>' +\n          '<label class=\"f\">מלאי ביטחון<input class=\"v num\" inputmode=\"decimal\" data-safety></label>' +\n        '</div>' +\n        '<details class=\"al\"><summary>כתיבים שהעובדים יכולים לכתוב (' + it.aliases.length + ')</summary>' +\n        '<label class=\"f\">שורה לכל כתיב<textarea data-aliases>' + esc(it.aliases.filter(a => a !== it.name).join('\\n')) + '</textarea></label></details>' +\n      '</div>';\n    };\n    const supCard = (s, si) => {\n      const skip = !s.items.length;\n      const fields = s.existing\n        ? '<div class=\"notice ok\">ספק קיים במערכת: ' + esc(s.existingName || s.name) + '. הפריטים שיסומנו יתווספו אליו.</div>'\n        : '<div class=\"grid\">' +\n            '<label class=\"f wide\">שם הספק<input class=\"v\" data-sname value=\"' + esc(s.name) + '\"></label>' +\n            '<label class=\"f\">ח.פ<input class=\"v num\" value=\"' + esc(s.taxId || 'לא נקרא') + '\" disabled></label>' +\n            '<label class=\"f\">קטגוריה<select data-cat>' + opts(CATS, s.category, '—') + '</select></label>' +\n            '<div class=\"f wide\"><span class=\"f\">ימי הזמנה' + (s.deliveryDays.length ? ' (הצעה לפי ימי האספקה: ' + esc(s.deliveryDays.join(', ')) + ')' : '') + '</span>' +\n              '<div class=\"days\">' + DAYS.map(d => '<label><input type=\"checkbox\" data-day value=\"' + d + '\"' + (s.orderDays.includes(d) ? ' checked' : '') + '>' + d + '</label>').join('') + '</div></div>' +\n            '<label class=\"f\">ימים עד אספקה<input class=\"v num\" inputmode=\"numeric\" data-lead value=\"' + esc(s.lead) + '\"></label>' +\n            '<label class=\"f\">שעת סגירה<input class=\"v num\" inputmode=\"numeric\" placeholder=\"14:00\" data-cutoff></label>' +\n            '<label class=\"f\">ערוץ הזמנה<select data-channel>' + opts(['WhatsApp','Email','Phone'], '', '—') + '</select></label>' +\n            '<label class=\"f\">טלפון<input class=\"v num\" inputmode=\"tel\" data-phone></label>' +\n          '</div>';\n      return '<details class=\"sup' + (skip ? ' off' : '') + '\" data-s=\"' + si + '\"' + (si < 2 ? ' open' : '') + '>' +\n        '<summary><b>' + esc(s.name) + '</b><small data-count></small></summary><div class=\"body\">' +\n        (s.notes.length ? '<div class=\"note\"><ul>' + s.notes.map(n => '<li>' + esc(n) + '</li>').join('') + '</ul></div>' : '') +\n        '<label class=\"check\"><input type=\"checkbox\" data-skip' + (skip ? ' checked' : '') + '>' + (s.existing ? 'לא להוסיף פריטים לספק הזה' : 'לא להקים את הספק') + '</label>' +\n        fields + s.items.map((it, ii) => itemRow(it, si, ii)).join('') + '</div></details>';\n    };\n    app.innerHTML = head +\n      '<div class=\"notice\">הצריכה היומית היא הערכה מכמות הקניות בתקופה, בלי שינויי מלאי. אחרי כמה שבועות של ספירות המערכת תציע תיקון. רק מה שמסומן יוקם.</div>' +\n      more + DATA.suppliers.map(supCard).join('');\n\n    // per item: usage is kept in purchase packs so a unit change converts it\n    const rows = [...app.querySelectorAll('.item')];\n    const st = new Map();\n    const q = (el, a) => el.querySelector('[' + a + ']');\n    const isPackUnit = el => q(el, 'data-unit').value === '__pack';\n    const unitName = el => isPackUnit(el) ? (q(el, 'data-pack').value.trim() || 'אריזה') : q(el, 'data-unit').value;\n    const sizeOf = el => isPackUnit(el) ? 1 : num(q(el, 'data-size').value);\n    function render(el) {\n      const s = st.get(el);\n      const size = sizeOf(el);\n      q(el, 'data-ulabel').textContent = unitName(el) || 'יחידות';\n      const sz = q(el, 'data-size');\n      sz.disabled = isPackUnit(el);\n      if (isPackUnit(el)) sz.value = '1';\n      const usage = s.packs == null || !(size > 0) ? null : s.packs * size;\n      if (!s.usageEdited) q(el, 'data-usage').value = fmt(usage);\n      if (!s.safetyEdited) q(el, 'data-safety').value = q(el, 'data-usage').value;\n    }\n    rows.forEach(el => {\n      const it = DATA.suppliers[el.dataset.s].items[el.dataset.i];\n      st.set(el, { packs: it.dailyUsage == null ? null : it.dailyUsage / (it.packSize > 0 ? it.packSize : 1), usageEdited: false, safetyEdited: false });\n      render(el);\n    });\n    function count(card) {\n      const its = [...card.querySelectorAll('.item')];\n      card.querySelector('[data-count]').textContent = its.length ? its.filter(x => q(x, 'data-keep').checked).length + ' מתוך ' + its.length + ' להקמה' : 'אין פריטים';\n    }\n    document.querySelectorAll('.sup').forEach(count);\n    app.addEventListener('input', e => {\n      const el = e.target.closest('.item');\n      if (!el) return;\n      const s = st.get(el);\n      if (e.target.matches('[data-usage]')) {\n        s.usageEdited = true;\n        const u = num(e.target.value), size = sizeOf(el);\n        s.packs = u == null || !isFinite(u) ? null : (size > 0 ? u / size : null);\n        if (!s.safetyEdited) q(el, 'data-safety').value = e.target.value;\n      } else if (e.target.matches('[data-safety]')) s.safetyEdited = true;\n      else if (e.target.matches('[data-size]')) { s.usageEdited = false; render(el); }\n      else if (e.target.matches('[data-pack]')) render(el);\n    });\n    app.addEventListener('change', e => {\n      const card = e.target.closest('.sup');\n      if (e.target.matches('[data-skip]')) { card.classList.toggle('off', e.target.checked); return; }\n      const el = e.target.closest('.item');\n      if (!el) return;\n      if (e.target.matches('[data-keep]')) { el.classList.toggle('off', !e.target.checked); count(card); }\n      if (e.target.matches('[data-unit]')) {\n        const s = st.get(el);\n        if (!isPackUnit(el)) { const sz = q(el, 'data-size'); if (sz.disabled || sz.value === '1') sz.value = ''; }\n        s.usageEdited = false;\n        el.classList.toggle('need', !q(el, 'data-unit').value);\n        render(el);\n      }\n    });\n\n    const bar = document.getElementById('bar'); bar.hidden = false;\n    const rv = document.getElementById('reviewer');\n    let saved = ''; try { saved = localStorage.getItem('pilot_reviewer') || ''; } catch (e) {}\n    rv.innerHTML = '<option value=\"\">— בחרו —</option>' + DATA.reviewers.map(r => '<option' + (r === saved ? ' selected' : '') + '>' + esc(r) + '</option>').join('');\n    const msg = document.getElementById('msg'); const btn = document.getElementById('save');\n    btn.addEventListener('click', async () => {\n      msg.textContent = '';\n      app.querySelectorAll('.bad').forEach(x => x.classList.remove('bad'));\n      let bad = null;\n      const mark = (inp, cond) => { if (cond) { inp.classList.add('bad'); if (!bad) bad = inp; } };\n      const suppliers = [...app.querySelectorAll('.sup')].map(card => {\n        const s = DATA.suppliers[card.dataset.s];\n        const skip = q(card, 'data-skip').checked;\n        const val = a => { const x = q(card, a); return x ? x.value : ''; };\n        const out = { id: s.id, skip, name: s.existing ? s.name : val('data-sname').trim(), category: val('data-cat'),\n          orderDays: [...card.querySelectorAll('[data-day]:checked')].map(x => x.value), lead: val('data-lead'),\n          cutoff: val('data-cutoff').trim(), channel: val('data-channel'), phone: val('data-phone').trim(), items: [] };\n        if (skip) return out;\n        if (!s.existing) {\n          mark(q(card, 'data-sname'), !out.name);\n          mark(q(card, 'data-cutoff'), out.cutoff && !/^\\d{1,2}:\\d{2}$/.test(out.cutoff));\n          const ld = num(out.lead); mark(q(card, 'data-lead'), out.lead !== '' && !(Number.isInteger(ld) && ld >= 0 && ld <= 14));\n        }\n        out.items = [...card.querySelectorAll('.item')].map(el => {\n          const it = s.items[el.dataset.i];\n          const keep = q(el, 'data-keep').checked;\n          const r = { key: it.key, keep, name: q(el, 'data-name').value.trim(), aliases: q(el, 'data-aliases').value,\n            storage: q(el, 'data-storage').value, countUnit: unitName(el), packName: q(el, 'data-pack').value.trim(),\n            packSize: isPackUnit(el) ? '1' : q(el, 'data-size').value.trim(), dailyUsage: q(el, 'data-usage').value.trim(), safetyStock: q(el, 'data-safety').value.trim() };\n          if (!keep) return r;\n          if (!r.name || !q(el, 'data-unit').value || !(num(r.packSize) > 0)) card.open = true;\n          mark(q(el, 'data-name'), !r.name);\n          mark(q(el, 'data-unit'), !q(el, 'data-unit').value);\n          mark(q(el, 'data-size'), !(num(r.packSize) > 0));\n          ['data-usage', 'data-safety'].forEach(a => { const n = num(q(el, a).value); mark(q(el, a), n != null && !(n >= 0)); });\n          return r;\n        });\n        return out;\n      });\n      if (bad) { msg.textContent = 'יש שדות חסרים או לא תקינים (מסומנים).'; bad.focus(); return; }\n      if (!rv.value) { msg.textContent = 'בחרו מי מאשר.'; rv.focus(); return; }\n      try { localStorage.setItem('pilot_reviewer', rv.value); } catch (e) {}\n      btn.disabled = true; msg.textContent = 'מקים ספקים ופריטים…';\n      try {\n        const res = await fetch(location.pathname, { method: 'POST', headers: { 'Content-Type': 'application/json' },\n          body: JSON.stringify({ t: DATA.t, b: DATA.b, reviewer: rv.value, suppliers }) });\n        const j = await res.json().catch(() => ({ ok: false, error: 'תשובה לא צפויה מהשרת (' + res.status + ').' }));\n        if (!j.ok) throw new Error(j.error || 'שגיאה');\n        btn.hidden = true; rv.disabled = true;\n        app.querySelectorAll('input,select,textarea').forEach(x => { x.disabled = true; });\n        app.insertAdjacentHTML('afterbegin', '<div class=\"notice ok\">' + esc(j.message || 'נשמר.') + '</div>');\n        msg.textContent = j.message || 'נשמר.';\n        window.scrollTo(0, 0);\n      } catch (err) { msg.textContent = err.message; btn.disabled = false; }\n    });\n  }\n}\n</script>\n</body>\n</html>\n"
+      }
+    },
+    {
+      "id": "559c87c6-69cc-4269-973a-52e3025e9bb6",
+      "name": "Send Page",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        2016,
+        100
+      ],
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "={{ $json.html }}",
+        "options": {
+          "responseCode": "={{ $('Build Page Data').first().json.ok ? 200 : 404 }}",
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Content-Type",
+                "value": "text/html; charset=utf-8"
+              },
+              {
+                "name": "Cache-Control",
+                "value": "no-store"
+              },
+              {
+                "name": "X-Robots-Tag",
+                "value": "noindex, nofollow"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "cd022a48-3728-4306-a25e-cfaba131b53e",
+      "name": "Read Action",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        224,
+        600
+      ],
+      "parameters": {
+        "mode": "manual",
+        "includeOtherFields": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "a0",
+              "name": "r",
+              "type": "string",
+              "value": "={{ String($json.params?.r ?? '').toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 40) }}"
+            },
+            {
+              "id": "a1",
+              "name": "b",
+              "type": "string",
+              "value": "={{ /^rec[A-Za-z0-9]{14}$/.test(String($json.body?.b ?? '')) ? $json.body?.b : '' }}"
+            },
+            {
+              "id": "a2",
+              "name": "t",
+              "type": "string",
+              "value": "={{ /^[a-z0-9]{20,40}$/.test(String($json.body?.t ?? '')) ? $json.body.t : '' }}"
+            },
+            {
+              "id": "a3",
+              "name": "reviewer",
+              "type": "string",
+              "value": "={{ String($json.body?.reviewer ?? '').slice(0, 60) }}"
+            },
+            {
+              "id": "a4",
+              "name": "suppliers",
+              "type": "array",
+              "value": "={{ Array.isArray($json.body?.suppliers) ? $json.body.suppliers.slice(0, 50) : [] }}"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "9858a065-90b2-4a39-b50a-e20fbab4159e",
+      "name": "Find Restaurant For Action",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        448,
+        600
+      ],
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "resource": "record",
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_DIRECTORY_BASE_ID",
+          "cachedResultName": "Kitchen Ordering – Directory"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "Restaurants",
+          "cachedResultName": "Restaurants"
+        },
+        "filterByFormula": "=AND({Active}, {Code} = '{{ String($('Read Action').first().json.restaurant ?? $('Read Action').first().json.r ?? '').toLowerCase().replace(/[^a-z0-9-]/g, '') || 'none' }}')",
+        "returnAll": false,
+        "limit": 1,
+        "options": {}
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "178a8491-734b-44a9-83d2-ac215d363317",
+      "name": "Restaurant Found For Action?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        672,
+        600
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "leftValue": "={{ !!$json.fields?.['Base ID'] }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "be9a3d35-e72d-4715-98ef-d642c84dad82",
+      "name": "Get Batch For Action",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        896,
+        500
+      ],
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "resource": "record",
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Find Restaurant For Action').first().json.fields?.['Base ID'] || 'none' }}"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ 'Onboarding Batches' }}"
+        },
+        "filterByFormula": "=RECORD_ID() = '{{ $('Read Action').first().json.b || 'none' }}'",
+        "returnAll": true,
+        "options": {}
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "99e89c11-d507-4ba0-873b-91501ab9d316",
+      "name": "Get Proposals For Action",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        1120,
+        500
+      ],
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "resource": "record",
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Find Restaurant For Action').first().json.fields?.['Base ID'] || 'none' }}"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ 'Proposed Suppliers' }}"
+        },
+        "filterByFormula": "=FIND('{{ $('Get Batch For Action').first().json.fields?.Batch || '#none#' }}', ARRAYJOIN({Batch}))",
+        "returnAll": true,
+        "options": {}
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "230a7b28-5889-4d2f-9ed4-dc10646bddb3",
+      "name": "Get Reviewers For Action",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        1344,
+        500
+      ],
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "resource": "record",
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Find Restaurant For Action').first().json.fields?.['Base ID'] || 'none' }}"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "Staff"
+        },
+        "filterByFormula": "AND({Active}, {Role} = 'Admin')",
+        "returnAll": true,
+        "options": {}
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "cf485d77-f130-4e71-9e99-333bd8607dd4",
+      "name": "Check And Plan Action",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1568,
+        600
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "// ---------- R4c POST: validate and plan the writes ----------\nconst sel = v => v && typeof v === 'object' ? v.name : (v || '');\n// nodes after \"Restaurant Found For Action?\" do not run for an unknown restaurant\nconst all = n => { try { return $(n).all().map(i => i.json).filter(r => r && r.id); } catch (e) { return []; } };\nconst DAYS = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת'];\nconst CATS = ['ירקות ופירות', 'בשר ועוף', 'דגים', 'מוצרי חלב', 'יבשים', 'אחר'];\nconst STORAGES = ['חדר ירקות', 'מקרר', 'מקפיא', 'מחסן יבש'];\nconst CHANNELS = ['WhatsApp', 'Email', 'Phone'];\nconst txt = (v, n) => String(v ?? '').replace(/\\s+/g, ' ').trim().slice(0, n);\nconst num = v => { const s = String(v ?? '').trim().replace(',', '.'); if (!s) return null; const n = Number(s); return isFinite(n) ? n : NaN; };\nfunction validTaxId(id) {\n  const d = String(id || '').replace(/\\D/g, '');\n  if (d.length < 8 || d.length > 9) return false;\n  const p = d.padStart(9, '0');\n  let sum = 0;\n  for (let i = 0; i < 9; i++) { const n = +p[i] * (i % 2 ? 2 : 1); sum += n > 9 ? n - 9 : n; }\n  return sum % 10 === 0;\n}\n\nfunction plan(req, batchRecs, propRecs, staffRecs, now) {\n  const fail = (code, error) => ({ ok: false, code, error });\n  const batch = batchRecs.find(r => r.id === req.b);\n  if (!batch || !req.t || batch.fields.Token !== req.t) return fail(403, 'הקישור לא תקין או שפג תוקפו.');\n  const st = sel(batch.fields.Status);\n  if (st === 'Approved') return fail(409, 'הקטלוג כבר אושר. רעננו את הדף.');\n  if (st !== 'Ready') return fail(409, 'הקטלוג עוד לא מוכן לאישור.');\n  if (!staffRecs.map(r => r.fields.Name).filter(Boolean).includes(req.reviewer)) return fail(400, 'בחרו מי מאשר.');\n  const props = propRecs.filter(r => (r.fields.Batch || []).includes(batch.id) && sel(r.fields.Status) === 'Pending');\n  if (!props.length) return fail(409, 'אין הצעות שממתינות לאישור.');\n  const sent = new Map((Array.isArray(req.suppliers) ? req.suppliers : []).map(s => [s && s.id, s]));\n\n  const newSuppliers = [], groups = [], proposalUpdates = [];\n  let sort = 0, existingUsed = 0;\n  for (const p of props) {\n    const s = sent.get(p.id);\n    let cat = {};\n    try { cat = JSON.parse(p.fields['Catalog JSON'] || '{}'); } catch (e) {}\n    if (!s || s.skip) { proposalUpdates.push({ id: p.id, Status: 'Skipped' }); continue; }\n    const name = txt(s.name, 100) || txt(cat.name, 100);\n    if (!name) return fail(400, 'חסר שם ספק.');\n    const byKey = new Map((cat.items || []).map(i => [i.key, i]));\n    const items = [];\n    for (const x of Array.isArray(s.items) ? s.items : []) {\n      if (!x || !x.keep) continue;\n      const src = byKey.get(x.key);\n      if (!src) continue;\n      const iname = txt(x.name, 100);\n      const label = name + ': ' + (iname || src.name || '');\n      const unit = txt(x.countUnit, 20);\n      const packName = txt(x.packName, 30) || unit;\n      const size = num(x.packSize), usage = num(x.dailyUsage), safety = num(x.safetyStock);\n      if (!iname) return fail(400, 'חסר שם פריט אצל ' + name + '.');\n      if (!unit) return fail(400, 'חסרה יחידת ספירה: ' + label + '.');\n      if (!(size > 0) || size > 100000) return fail(400, 'חסר גודל אריזה: ' + label + '.');\n      if (Number.isNaN(usage) || Number.isNaN(safety) || usage < 0 || safety < 0 || usage > 100000 || safety > 100000) return fail(400, 'ערך לא תקין: ' + label + '.');\n      const aliases = [...new Set(String(x.aliases ?? '').split('\\n').map(a => txt(a, 100)).filter(a => a && a !== iname))].slice(0, 30);\n      const f = { Item: iname, 'Count Unit': unit, 'Pack Name': packName, 'Pack Size': size, Active: true, Sort: (sort += 10) };\n      if (aliases.length) f.Aliases = aliases.join('\\n');\n      if (STORAGES.includes(x.storage)) f.Storage = x.storage;\n      if (usage != null) f['Daily Usage'] = Math.round(usage * 100) / 100;\n      if (safety != null) f['Safety Stock'] = Math.round(safety * 100) / 100;\n      if (typeof src.lastPrice === 'number' && src.lastPrice > 0) { f['Last Unit Price'] = src.lastPrice; f['Last Price Date'] = src.lastPriceDate; }\n      items.push(f);\n    }\n    const existing = (p.fields['Existing Supplier'] || [])[0];\n    if (existing) {\n      existingUsed++;\n      groups.push({ supplierId: existing, items });\n      proposalUpdates.push({ id: p.id, Status: 'Approved', 'Created Supplier': [existing] });\n      continue;\n    }\n    const sf = { Supplier: name, Active: true, 'Invoice Mode': 'Review', 'Clean Approvals': 0 };\n    if (CATS.includes(s.category)) sf.Category = s.category;\n    const days = (Array.isArray(s.orderDays) ? s.orderDays : []).filter(d => DAYS.includes(d));\n    if (days.length) sf['Order Days'] = DAYS.filter(d => days.includes(d));\n    const lead = num(s.lead);\n    sf['Lead Days'] = lead != null && Number.isInteger(lead) && lead >= 0 && lead <= 14 ? lead : 1;\n    const cm = String(s.cutoff ?? '').trim().match(/^(\\d{1,2}):(\\d{2})$/);\n    if (cm && +cm[1] < 24 && +cm[2] < 60) sf.Cutoff = cm[1].padStart(2, '0') + ':' + cm[2];\n    if (CHANNELS.includes(s.channel)) sf.Channel = s.channel;\n    const phone = String(s.phone ?? '').replace(/[^\\d+]/g, '').slice(0, 20);\n    if (phone.replace(/\\D/g, '').length >= 9) sf['Contact Phone'] = phone;\n    if (validTaxId(cat.taxId)) sf['Tax ID'] = String(cat.taxId).replace(/\\D/g, '');\n    groups.push({ ref: newSuppliers.length, items });\n    proposalUpdates.push({ id: p.id, Status: 'Approved', ref: newSuppliers.length });\n    newSuppliers.push(sf);\n  }\n  const itemCount = groups.reduce((n, g) => n + g.items.length, 0);\n  if (!newSuppliers.length && !itemCount) return fail(400, 'לא נבחר שום ספק או פריט להקמה.');\n  const message = 'נוצרו ' + newSuppliers.length + ' ספקים ו-' + itemCount + ' פריטים' +\n    (existingUsed ? ' (' + existingUsed + ' ספקים קיימים)' : '') + '.';\n  return {\n    ok: true, newSuppliers, hasNew: newSuppliers.length > 0, groups, proposalUpdates, message,\n    batchUpdate: { id: batch.id, Status: 'Approved', 'Approved By': req.reviewer, 'Approved At': now },\n  };\n}\n\nconst req = $('Read Action').first().json;\nreturn [{ json: plan(req, all('Get Batch For Action'), all('Get Proposals For Action'), all('Get Reviewers For Action'), new Date().toISOString()) }];\n"
+      }
+    },
+    {
+      "id": "241536d5-5f2a-46e8-a8d5-9dbc2ee72434",
+      "name": "Action OK?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1792,
+        600
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "leftValue": "={{ $json.ok }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "eaf99434-8940-437d-9294-2e5f2c58601a",
+      "name": "New Suppliers?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2016,
+        500
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "leftValue": "={{ $json.hasNew }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "651b3812-eb20-401d-a7c5-8a29e7d82e42",
+      "name": "Supplier Creates",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1.1,
+      "position": [
+        2240,
+        400
+      ],
+      "parameters": {
+        "fieldToSplitOut": "newSuppliers",
+        "options": {}
+      }
+    },
+    {
+      "id": "13d18c59-da01-4dec-b3e5-c937922b13c5",
+      "name": "Create Suppliers",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        2464,
+        400
+      ],
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "resource": "record",
+        "operation": "create",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Find Restaurant For Action').first().json.fields?.['Base ID'] || 'none' }}"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "Suppliers"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "matchingColumns": [],
+          "value": {},
+          "schema": [
+            {
+              "id": "Supplier",
+              "displayName": "Supplier",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Category",
+              "displayName": "Category",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Order Days",
+              "displayName": "Order Days",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Lead Days",
+              "displayName": "Lead Days",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Cutoff",
+              "displayName": "Cutoff",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Channel",
+              "displayName": "Channel",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Contact Phone",
+              "displayName": "Contact Phone",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Active",
+              "displayName": "Active",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Tax ID",
+              "displayName": "Tax ID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Invoice Mode",
+              "displayName": "Invoice Mode",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Clean Approvals",
+              "displayName": "Clean Approvals",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ]
+        },
+        "options": {
+          "typecast": true
+        }
+      }
+    },
+    {
+      "id": "98e76378-1b8f-4302-8935-40d9ca365164",
+      "name": "Link Items",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2688,
+        600
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "// ---------- R4c POST: link items and proposals to the created suppliers ----------\nconst p = $('Check And Plan Action').first().json;\nlet created = [];\ntry { created = $('Create Suppliers').all().map(i => i.json.id); } catch (e) {}\nif (created.length !== p.newSuppliers.length || created.some(id => !id)) throw new Error('Created suppliers do not match the plan');\nconst sid = g => g.supplierId || created[g.ref];\nconst items = p.groups.flatMap(g => g.items.map(f => Object.assign({}, f, { Supplier: [sid(g)] })));\nconst proposalUpdates = p.proposalUpdates.map(u => {\n  const o = Object.assign({}, u);\n  if ('ref' in o) { o['Created Supplier'] = [created[o.ref]]; delete o.ref; }\n  return o;\n});\nreturn [{ json: { items, proposalUpdates, batchUpdate: p.batchUpdate, message: p.message } }];\n"
+      }
+    },
+    {
+      "id": "2fb5c812-53f7-4774-9eda-7b5cb7f78672",
+      "name": "Reply Error",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        2016,
+        800
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { ok: false, error: $json.error } }}",
+        "options": {
+          "responseCode": "={{ $json.code || 400 }}",
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Cache-Control",
+                "value": "no-store"
+              },
+              {
+                "name": "X-Robots-Tag",
+                "value": "noindex, nofollow"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "1523205f-ae37-4ded-ad8c-976c17b3ee3e",
+      "name": "Item Creates",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1.1,
+      "position": [
+        2912,
+        400
+      ],
+      "parameters": {
+        "fieldToSplitOut": "items",
+        "options": {}
+      }
+    },
+    {
+      "id": "3ec38bc5-701d-4312-80ce-b2110948d048",
+      "name": "Create Items",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        3136,
+        400
+      ],
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "resource": "record",
+        "operation": "create",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Find Restaurant For Action').first().json.fields?.['Base ID'] || 'none' }}"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "Items"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "matchingColumns": [],
+          "value": {},
+          "schema": [
+            {
+              "id": "Item",
+              "displayName": "Item",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Aliases",
+              "displayName": "Aliases",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Storage",
+              "displayName": "Storage",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Count Unit",
+              "displayName": "Count Unit",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Pack Name",
+              "displayName": "Pack Name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Pack Size",
+              "displayName": "Pack Size",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Daily Usage",
+              "displayName": "Daily Usage",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Safety Stock",
+              "displayName": "Safety Stock",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Sort",
+              "displayName": "Sort",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Active",
+              "displayName": "Active",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Supplier",
+              "displayName": "Supplier",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Last Unit Price",
+              "displayName": "Last Unit Price",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Last Price Date",
+              "displayName": "Last Price Date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ]
+        },
+        "options": {
+          "typecast": true
+        }
+      }
+    },
+    {
+      "id": "a1289d8c-3693-4a55-a8c1-bd536775af03",
+      "name": "Proposal Updates",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1.1,
+      "position": [
+        2912,
+        600
+      ],
+      "parameters": {
+        "fieldToSplitOut": "proposalUpdates",
+        "options": {}
+      }
+    },
+    {
+      "id": "a88291aa-5d68-4fd5-82fc-0703ebbbe0d9",
+      "name": "Update Proposals",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        3136,
+        600
+      ],
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "resource": "record",
+        "operation": "update",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Find Restaurant For Action').first().json.fields?.['Base ID'] || 'none' }}"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ 'Proposed Suppliers' }}"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "matchingColumns": [
+            "id"
+          ],
+          "value": {},
+          "schema": [
+            {
+              "id": "id",
+              "displayName": "id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Status",
+              "displayName": "Status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Created Supplier",
+              "displayName": "Created Supplier",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ]
+        },
+        "options": {
+          "typecast": true
+        }
+      }
+    },
+    {
+      "id": "a80c7b7b-fddc-4db2-ba20-239d23f72ef2",
+      "name": "Approve Batch",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        2912,
+        800
+      ],
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "resource": "record",
+        "operation": "update",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Find Restaurant For Action').first().json.fields?.['Base ID'] || 'none' }}"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ 'Onboarding Batches' }}"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "matchingColumns": [
+            "id"
+          ],
+          "value": {
+            "id": "={{ $json.batchUpdate.id }}",
+            "Status": "={{ $json.batchUpdate.Status }}",
+            "Approved By": "={{ $json.batchUpdate['Approved By'] }}",
+            "Approved At": "={{ $json.batchUpdate['Approved At'] }}"
+          },
+          "schema": [
+            {
+              "id": "id",
+              "displayName": "id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Status",
+              "displayName": "Status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Approved By",
+              "displayName": "Approved By",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Approved At",
+              "displayName": "Approved At",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ]
+        },
+        "options": {
+          "typecast": true
+        }
+      }
+    },
+    {
+      "id": "a7d70a19-b915-4bf3-b92e-0df6ca202324",
+      "name": "Reply Saved",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        3136,
+        800
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { ok: true, message: $('Link Items').first().json.message } }}",
+        "options": {
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Cache-Control",
+                "value": "no-store"
+              },
+              {
+                "name": "X-Robots-Tag",
+                "value": "noindex, nofollow"
+              }
+            ]
+          }
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "5675cc9f-89fd-41a7-92c8-1d66d8a758b3",
+      "name": "Sticky Note 22d6f49c",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        0,
+        -320
+      ],
+      "parameters": {
+        "content": "## R4c – Catalog Approval\nGET /webhook/<id>/pilot-catalog/<code>?b=<batch>&t=<token>: דף בטלפון עם הקטלוג המוצע (R4b). ספק לכל כרטיס, פריטים עם יחידה, אריזה, צריכה ומלאי ביטחון.\nPOST: ספקים חדשים → Suppliers (Review, Clean Approvals 0), פריטים מסומנים → Items, הצעות Approved/Skipped, העלאה Approved. שוב → 409.\nקוד מסעדה או טוקן לא מוכרים → \"הקישור לא תקין\". אין נפילה לבסיס אחר.",
+        "color": 4,
+        "width": 520,
+        "height": 200
+      }
+    }
+  ],
+  "connections": {
+    "Open Catalog Page": {
+      "main": [
+        [
+          {
+            "node": "Read Link",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Read Action",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Link": {
+      "main": [
+        [
+          {
+            "node": "Find Restaurant",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find Restaurant": {
+      "main": [
+        [
+          {
+            "node": "Restaurant Found?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Restaurant Found?": {
+      "main": [
+        [
+          {
+            "node": "Get Batch",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Build Page Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Batch": {
+      "main": [
+        [
+          {
+            "node": "Get Proposals",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Proposals": {
+      "main": [
+        [
+          {
+            "node": "Get Reviewers",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Reviewers": {
+      "main": [
+        [
+          {
+            "node": "Build Page Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Page Data": {
+      "main": [
+        [
+          {
+            "node": "Catalog Page HTML",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Catalog Page HTML": {
+      "main": [
+        [
+          {
+            "node": "Send Page",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Action": {
+      "main": [
+        [
+          {
+            "node": "Find Restaurant For Action",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find Restaurant For Action": {
+      "main": [
+        [
+          {
+            "node": "Restaurant Found For Action?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Restaurant Found For Action?": {
+      "main": [
+        [
+          {
+            "node": "Get Batch For Action",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Check And Plan Action",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Batch For Action": {
+      "main": [
+        [
+          {
+            "node": "Get Proposals For Action",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Proposals For Action": {
+      "main": [
+        [
+          {
+            "node": "Get Reviewers For Action",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Reviewers For Action": {
+      "main": [
+        [
+          {
+            "node": "Check And Plan Action",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check And Plan Action": {
+      "main": [
+        [
+          {
+            "node": "Action OK?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Action OK?": {
+      "main": [
+        [
+          {
+            "node": "New Suppliers?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Reply Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "New Suppliers?": {
+      "main": [
+        [
+          {
+            "node": "Supplier Creates",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Link Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Supplier Creates": {
+      "main": [
+        [
+          {
+            "node": "Create Suppliers",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create Suppliers": {
+      "main": [
+        [
+          {
+            "node": "Link Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Link Items": {
+      "main": [
+        [
+          {
+            "node": "Item Creates",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Proposal Updates",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Approve Batch",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Item Creates": {
+      "main": [
+        [
+          {
+            "node": "Create Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Proposal Updates": {
+      "main": [
+        [
+          {
+            "node": "Update Proposals",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Approve Batch": {
+      "main": [
+        [
+          {
+            "node": "Reply Saved",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Jerusalem"
+  },
+  "pinData": {}
+}

@@ -1,0 +1,1882 @@
+{
+  "name": "R2d - Delivery Match",
+  "nodes": [
+    {
+      "id": "d255c16e-782c-45ab-8584-0c3a1734a1bb",
+      "name": "Sticky Note 04d9476d",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1168,
+        1536
+      ],
+      "parameters": {
+        "content": "## R2d – Delivery Match\nמסמך מאושר אחד בכל סיבוב (match_core.js). תעודת משלוח: חוסר מול ההזמנה → Credit Requests (Shortage). חשבונית: מוצאת את התעודות (מספרים מודפסים או סכום), משווה חויב מול התקבל, מעדכנת זיכויים (Overbilled), Billed Twice, Missing Notes. תעודת זיכוי: מחלקת על בקשות פתוחות מהישן לחדש. תמיד Matched At. טלגרם רק על Partial / Missing Notes / Billed Twice / Credit Unmatched. אחר כך R6a (חוץ מזיכוי).\nכניסות: R2a ו-R2c אחרי אישור (בלי המתנה), כל יום 05:40 למסמכים מאושרים בלי Matched At (60 יום), וידני = backfill (לשנות את הקוד ב-Backfill Restaurant). לא שולח כלום לספק.",
+        "color": 4,
+        "width": 1800,
+        "height": 240
+      }
+    },
+    {
+      "id": "fe443acb-84ae-4965-8829-dd3b61c3e692",
+      "name": "From Approval",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        896,
+        1344
+      ],
+      "parameters": {
+        "inputSource": "workflowInputs",
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "restaurant",
+              "type": "string"
+            },
+            {
+              "name": "baseId",
+              "type": "string"
+            },
+            {
+              "name": "invoiceId",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "6cf40316-7ad0-4988-9894-d36a5b8e6048",
+      "name": "Approval Job",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1120,
+        1344
+      ],
+      "parameters": {
+        "mode": "manual",
+        "includeOtherFields": false,
+        "options": {},
+        "assignments": {
+          "assignments": [
+            {
+              "id": "j0",
+              "name": "restaurant",
+              "type": "string",
+              "value": "={{ $json.restaurant }}"
+            },
+            {
+              "id": "j1",
+              "name": "baseId",
+              "type": "string",
+              "value": "={{ $json.baseId }}"
+            },
+            {
+              "id": "j2",
+              "name": "invoiceId",
+              "type": "string",
+              "value": "={{ $json.invoiceId }}"
+            },
+            {
+              "id": "j3",
+              "name": "docDate",
+              "type": "string",
+              "value": ""
+            },
+            {
+              "id": "j4",
+              "name": "rank",
+              "type": "number",
+              "value": "0"
+            },
+            {
+              "id": "j5",
+              "name": "source",
+              "type": "string",
+              "value": "approval"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "c6c47f6b-0da3-473b-ab96-2fb2686bb148",
+      "name": "Valid Job",
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 2.2,
+      "position": [
+        1344,
+        1296
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "leftValue": "={{ /^rec[A-Za-z0-9]{14}$/.test(String($json.invoiceId || '')) && /^app[A-Za-z0-9]{14}$/.test(String($json.baseId || '')) }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "e87f17cf-c2e0-4dfa-a450-03f30b884f68",
+      "name": "Get Invoice",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        1792,
+        576
+      ],
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "resource": "record",
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Loop Invoices').first().json.baseId }}"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "Invoices"
+        },
+        "returnAll": true,
+        "options": {},
+        "filterByFormula": "=RECORD_ID() = '{{ $('Loop Invoices').first().json.invoiceId }}'"
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "5e9015e6-7194-4eb8-83f6-931f90c018cc",
+      "name": "Get Documents",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        2016,
+        576
+      ],
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "resource": "record",
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Loop Invoices').first().json.baseId }}"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "Invoices"
+        },
+        "returnAll": true,
+        "options": {},
+        "filterByFormula": "=OR(RECORD_ID() = '{{ $('Loop Invoices').first().json.invoiceId }}', IS_AFTER({Doc Date}, DATEADD('{{ String($('Get Invoice').first().json.fields?.['Doc Date'] || $now.setZone('Asia/Jerusalem').toISODate()).slice(0, 10) }}', -150, 'days')))"
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "71510cdd-853d-48e7-bb14-9c03c96949a4",
+      "name": "Get Lines",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        2240,
+        576
+      ],
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "resource": "record",
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Loop Invoices').first().json.baseId }}"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ 'Invoice Lines' }}"
+        },
+        "returnAll": true,
+        "options": {},
+        "filterByFormula": "={{ (() => { const docs = $('Get Documents').all().map(i => i.json).filter(d => d && d.id); const inv = docs.find(d => d.id === $('Loop Invoices').first().json.invoiceId); const sup = inv ? (inv.fields.Supplier || [])[0] : null; const scope = inv ? docs.filter(d => d.id === inv.id || (sup && (d.fields.Supplier || [])[0] === sup && d.fields['Doc Type'] === 'Delivery Note')) : []; return scope.length ? 'OR(' + scope.map(d => \"LEFT({Line Key}, 17) = '\" + d.id + \"'\").join(', ') + ')' : 'FALSE()'; })() }}"
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "77352879-6f2e-4087-aaa5-af18e5b77420",
+      "name": "Get Items",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        2464,
+        576
+      ],
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "resource": "record",
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Loop Invoices').first().json.baseId }}"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "Items"
+        },
+        "returnAll": true,
+        "options": {}
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "51f0a806-8c18-4d2d-9e67-f312356ab0af",
+      "name": "Get Suppliers",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        2688,
+        576
+      ],
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "resource": "record",
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Loop Invoices').first().json.baseId }}"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "Suppliers"
+        },
+        "returnAll": true,
+        "options": {}
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "aa4fa933-8641-4104-97e6-ae9f92221cdf",
+      "name": "Get Order Lines",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        2912,
+        576
+      ],
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "resource": "record",
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Loop Invoices').first().json.baseId }}"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ 'Order Lines' }}"
+        },
+        "returnAll": true,
+        "options": {},
+        "filterByFormula": "={{ (() => { const docs = $('Get Documents').all().map(i => i.json).filter(d => d && d.id); const inv = docs.find(d => d.id === $('Loop Invoices').first().json.invoiceId); const sup = inv ? (inv.fields.Supplier || [])[0] : null; const scope = inv ? docs.filter(d => d.id === inv.id || (sup && (d.fields.Supplier || [])[0] === sup && d.fields['Doc Type'] === 'Delivery Note')) : []; const ids = [...new Set(scope.map(d => (d.fields.Order || [])[0]).filter(Boolean))]; return ids.length ? 'OR(' + ids.map(id => \"LEFT({Line Key}, 17) = '\" + id + \"'\").join(', ') + ')' : 'FALSE()'; })() }}"
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "7c667417-4fda-4fa7-8227-2a3172703b76",
+      "name": "Get Credits",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        3136,
+        576
+      ],
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "resource": "record",
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Loop Invoices').first().json.baseId }}"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ 'Credit Requests' }}"
+        },
+        "returnAll": true,
+        "options": {},
+        "filterByFormula": "OR({Status} = 'Open', {Status} = 'Requested', LEFT({Key}, 6) = 'short|', LEFT({Key}, 5) = 'over|')"
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "300caefa-2664-468d-9a46-7a1502bb8c28",
+      "name": "Get Settings",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        3360,
+        576
+      ],
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "resource": "record",
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Loop Invoices').first().json.baseId }}"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "Settings"
+        },
+        "returnAll": true,
+        "options": {}
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "ee2d482b-e6f9-44ea-9379-5ee4b5ae14ab",
+      "name": "Match Document",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3584,
+        576
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "// R2d match one document: match_core.js + glue (see Claude project docs)\nconst EPS = 1e-6;\nconst PRODUCE_CATEGORY = 'ירקות ופירות';\nconst QTY_REASONS = ['Shortage', 'Overbilled'];\nconst PRICE_REASONS = ['Above Agreed', 'Disputed Increase'];\nconst OPEN_STATUSES = ['Open', 'Requested'];\nconst DEFAULTS = {\nproduceTolerancePct: 5,     // Settings.Produce Tolerance %\nunbilledDays: 45,           // Settings.Unbilled Days, Suppliers.Unbilled Days overrides\nmissingNoteTime: '18:00',   // Settings.Missing Note Time\namountTolerance: 1,         // ₪, sums and credit amounts\nnoteLookbackDays: 45,       // invoice without printed numbers: notes up to 45 days before it\ncreditLookbackDays: 62,     // credit note without a printed period\nnotesWindowDays: 60,        // supplier \"works with delivery notes\" = approved note in the last 60 days\nmaxSubsetCandidates: 14,    // amount matching: newest 14 unbilled notes at most (2^14 subsets)\n};\nfunction num(v) {\nif (v === null || v === undefined || v === '') return null;\nconst n = Number(v);\nreturn Number.isFinite(n) ? n : null;\n}\nfunction r3(x) { return Math.round(x * 1000) / 1000; }\nfunction r2(x) { return Math.round(x * 100) / 100; }\nfunction fmt(x) { return String(r3(x)); }\nfunction dayNum(iso) { return Math.floor(Date.parse(String(iso).slice(0, 10) + 'T00:00:00Z') / 86400000); }\nfunction daysBetween(a, b) { return dayNum(b) - dayNum(a); }\nfunction addDays(iso, n) { return new Date((dayNum(iso) + n) * 86400000).toISOString().slice(0, 10); }\nfunction byDateThenKey(a, b) {\nreturn String(a.docDate || '').localeCompare(String(b.docDate || '')) || String(a.key || a.id || '').localeCompare(String(b.key || b.id || ''));\n}\nconst UNIT_ALIASES = {\n'קג': 'ק\"ג', 'קילו': 'ק\"ג', 'קילוגרם': 'ק\"ג', 'kg': 'ק\"ג',\n'ליטר': 'ליטר', 'ל': 'ליטר', 'lt': 'ליטר',\n'יח': 'יחידה', 'יחידה': 'יחידה', 'יחידות': 'יחידה',\n'ארגז': 'ארגז', 'ארגזים': 'ארגז',\n'קרטון': 'קרטון', 'קרטונים': 'קרטון', 'קרט': 'קרטון',\n'שק': 'שק', 'שקים': 'שק',\n'חבילה': 'חבילה', 'חבילות': 'חבילה',\n'מגש': 'מגש', 'מגשים': 'מגש',\n'פח': 'פח', 'פחים': 'פח',\n'בקבוק': 'בקבוק', 'בקבוקים': 'בקבוק',\n};\nfunction normUnit(u) {\nif (!u) return '';\nconst s = String(u).trim().toLowerCase().replace(/[״“”\"'׳`]/g, '').replace(/\\s+/g, ' ');\nreturn UNIT_ALIASES[s] || s;\n}\nfunction toCount(qty, unit, item) {\nconst q = num(qty);\nif (q === null) return null;\nconst u = normUnit(unit);\nif (!u) return q; // no unit printed: count unit (same rule as R2a order compare)\nconst cu = normUnit(item && item.countUnit);\nconst pn = normUnit(item && item.packName);\nconst ps = num(item && item.packSize) || 1;\nif (u === cu) return q;\nif (pn && u === pn) return r3(q * ps);\nreturn null;\n}\nfunction receivedOf(line) {\nconst r = num(line.receivedQty);\nreturn r === null ? num(line.qty) : r;\n}\nfunction tolerancePct(item, supplierCategory, settings) {\nconst own = num(item && item.qtyTolerancePct);\nif (own !== null) return own;\nif (supplierCategory === PRODUCE_CATEGORY) {\nconst s = num(settings && settings.produceTolerancePct);\nreturn s === null ? DEFAULTS.produceTolerancePct : s;\n}\nreturn 0;\n}\nfunction withinTolerance(billed, received, pct) {\nconst diff = Math.abs(billed - received);\nif (diff <= EPS) return true;\nreturn diff <= Math.abs(received) * (pct || 0) / 100 + EPS;\n}\nfunction unbilledDays(supplier, settings) {\nconst s = num(supplier && supplier.unbilledDays);\nif (s !== null) return s;\nconst g = num(settings && settings.unbilledDays);\nreturn g === null ? DEFAULTS.unbilledDays : g;\n}\nfunction missingNoteTime(settings) {\nconst t = String((settings && settings.missingNoteTime) || '').trim();\nreturn /^([01]\\d|2[0-3]):[0-5]\\d$/.test(t) ? t : DEFAULTS.missingNoteTime;\n}\nfunction normDocNumber(s) {\nconst d = String(s || '').replace(/[^0-9A-Za-z]/g, '');\nreturn d.replace(/^0+(?=\\d)/, '');\n}\nfunction parseDocNumbers(text) {\nif (!text) return [];\nreturn [...new Set(String(text).split(/[\\s,;|]+/).map(normDocNumber).filter(Boolean))];\n}\nfunction supplierUsesNotes(supplierDocs, today, windowDays) {\nconst w = windowDays || DEFAULTS.notesWindowDays;\nreturn (supplierDocs || []).some(d => d.docType === 'Delivery Note' && isApproved(d) &&\nd.docDate && daysBetween(d.docDate, today) >= 0 && daysBetween(d.docDate, today) <= w);\n}\nfunction isApproved(d) { return ['Approved', 'Auto Approved', 'Exported'].includes(d.status); }\nfunction invoicePrices(invoice, items) {\nconst acc = {};\nfor (const l of invoice.lines || []) {\nif (!l.itemId) continue;\nconst c = toCount(l.qty, l.unit, items[l.itemId]);\nconst t = num(l.lineTotal);\nif (c === null || t === null || c <= EPS) continue;\nacc[l.itemId] = acc[l.itemId] || { qty: 0, total: 0 };\nacc[l.itemId].qty += c;\nacc[l.itemId].total += t;\n}\nconst out = {};\nfor (const k of Object.keys(acc)) out[k] = acc[k].total / acc[k].qty;\nreturn out;\n}\nfunction noteValue(note, prices, items) {\nlet v = 0;\nfor (const l of note.lines || []) {\nif (!l.itemId) return null;\nconst c = toCount(receivedOf(l), l.unit, items[l.itemId]);\nif (c === null || prices[l.itemId] === undefined) return null;\nv += c * prices[l.itemId];\n}\nreturn v;\n}\nfunction findDeliveryNotes(invoice, candidates, items, opts) {\nconst o = Object.assign({}, DEFAULTS, opts || {});\nconst same = (candidates || []).filter(n => n.supplierId === invoice.supplierId && isApproved(n));\nconst billedElsewhere = n => (n.billedBy || []).filter(id => id !== invoice.id);\nconst numbers = parseDocNumbers(invoice.deliveryNoteNumbersRead);\nif (numbers.length) {\nconst notes = [], missing = [], billedTwice = [];\nfor (const nr of numbers) {\nconst n = same.find(c => normDocNumber(c.docNumber) === nr);\nif (!n) { missing.push(nr); continue; }\nnotes.push(n.id);\nconst other = billedElsewhere(n);\nif (other.length) billedTwice.push({ noteId: n.id, docNumber: n.docNumber, otherInvoices: other });\n}\nreturn { method: 'numbers', notes, missingNumbers: missing, billedTwice, needsReview: missing.length > 0 || billedTwice.length > 0 };\n}\nconst subtotal = num(invoice.subtotal) !== null ? num(invoice.subtotal)\n: (invoice.lines || []).reduce((s, l) => s + (num(l.lineTotal) || 0), 0);\nconst prices = invoicePrices(invoice, items);\nconst pool = same\n.filter(n => billedElsewhere(n).length === 0 && n.docDate && invoice.docDate &&\ndaysBetween(n.docDate, invoice.docDate) >= 0 && daysBetween(n.docDate, invoice.docDate) <= o.noteLookbackDays)\n.map(n => ({ n, v: noteValue(n, prices, items) }))\n.filter(x => x.v !== null)\n.sort((a, b) => String(b.n.docDate).localeCompare(String(a.n.docDate)))\n.slice(0, o.maxSubsetCandidates);\nconst hits = [];\nconst total = 1 << pool.length;\nfor (let mask = 1; mask < total && hits.length < 2; mask++) {\nlet s = 0;\nfor (let i = 0; i < pool.length; i++) if (mask & (1 << i)) s += pool[i].v;\nif (Math.abs(s - subtotal) <= o.amountTolerance) hits.push(mask);\n}\nif (hits.length === 1) {\nconst notes = pool.filter((_, i) => hits[0] & (1 << i)).map(x => x.n.id);\nreturn { method: 'amount', notes, missingNumbers: [], billedTwice: [], needsReview: true };\n}\nreturn { method: 'none', notes: [], missingNumbers: [], billedTwice: [], needsReview: true,\nreason: hits.length > 1 ? 'כמה צירופי תעודות מתאימים לסכום' : 'לא נמצאו תעודות שמתאימות לסכום' };\n}\nfunction compareInvoice(invoice, notes, ctx) {\nconst items = ctx.items || {};\nconst issues = [];\nconst agg = {}; // itemId → {billed, received, lineIds, firstLineId}\nconst touch = id => (agg[id] = agg[id] || { billed: 0, received: 0, billedSeen: false, receivedSeen: false, lineIds: [] });\nfor (const l of invoice.lines || []) {\nif (!l.itemId) { issues.push(`שורה ${l.lineNo || '?'} בחשבונית בלי פריט – לא הושוותה`); continue; }\nconst c = toCount(l.qty, l.unit, items[l.itemId]);\nif (c === null) { issues.push(`יחידה \"${l.unit}\" לא מומרת (${l.description || l.itemId}) – לא הושוותה`); continue; }\nconst a = touch(l.itemId);\na.billed += c; a.billedSeen = true; a.lineIds.push(l.id);\n}\nfor (const n of notes || []) for (const l of n.lines || []) {\nif (!l.itemId) continue;\nconst c = toCount(receivedOf(l), l.unit, items[l.itemId]);\nif (c === null) { issues.push(`יחידה \"${l.unit}\" בתעודה ${n.docNumber || ''} לא מומרת – לא הושוותה`); continue; }\nconst a = touch(l.itemId);\na.received += c; a.receivedSeen = true;\n}\nconst prices = invoicePrices(invoice, items);\nconst results = [];\nfor (const itemId of Object.keys(agg)) {\nconst a = agg[itemId];\nconst pct = tolerancePct(items[itemId], ctx.supplierCategory, ctx.settings);\nconst diff = r3(a.billed - a.received);\nlet status;\nif (a.billedSeen && !a.receivedSeen) status = 'not_received';\nelse if (!a.billedSeen && a.receivedSeen) status = 'not_billed';\nelse if (withinTolerance(a.billed, a.received, pct)) status = 'ok';\nelse status = diff > 0 ? 'over' : 'under';\nresults.push({ itemId, billed: r3(a.billed), received: r3(a.received), diff, tolerancePct: pct, status,\nunitPrice: prices[itemId] === undefined ? null : prices[itemId],\ninvoiceLineIds: a.lineIds });\n}\nconst issueByStatus = { over: 'Billed > received', not_received: 'Billed not received', under: 'Billed < received' };\nconst lineUpdates = [];\nfor (const r of results) {\nr.invoiceLineIds.forEach((lineId, i) => {\nlineUpdates.push({ lineId, deliveredQty: i === 0 ? r.received : null, billedVsDelivered: i === 0 ? r.diff : null,\nissue: issueByStatus[r.status] || null });\n});\nconst name = (items[r.itemId] && items[r.itemId].name) || r.itemId;\nif (r.status === 'over') issues.push(`${name}: חויב ${fmt(r.billed)}, התקבל ${fmt(r.received)} (+${fmt(r.diff)})`);\nif (r.status === 'under') issues.push(`${name}: חויב ${fmt(r.billed)}, התקבל ${fmt(r.received)} (חויב פחות)`);\nif (r.status === 'not_received') issues.push(`${name}: חויב ${fmt(r.billed)} ואין תעודה`);\nif (r.status === 'not_billed') issues.push(`${name}: התקבל ${fmt(r.received)} ולא חויב בחשבונית`);\n}\nconst tol = ctx.amountTolerance === undefined ? DEFAULTS.amountTolerance : ctx.amountTolerance;\nconst subtotal = num(invoice.subtotal);\nlet expected = 0; // items received but not on the invoice have no invoice price: already reported as not billed\nfor (const r of results) if (r.received > EPS && r.unitPrice !== null) expected += r.received * r.unitPrice;\nconst sumDiff = subtotal === null ? null : r2(subtotal - expected);\nif (sumDiff !== null && Math.abs(sumDiff) > tol) issues.push(`סכום החשבונית ${r2(subtotal)} ₪, התעודות במחירי החשבונית ${r2(expected)} ₪ (${sumDiff > 0 ? '+' : ''}${sumDiff})`);\nconst bad = results.some(r => r.status !== 'ok');\nreturn { results, lineUpdates, issues, sumDiff, matchStatus: bad || issues.length ? 'Partial' : 'Matched' };\n}\nfunction shortagesForOrder(orderLines, noteLines, ctx) {\nconst items = ctx.items || {};\nconst got = {}, issues = [];\nfor (const l of noteLines || []) {\nif (!l.itemId) continue;\nconst c = toCount(receivedOf(l), l.unit, items[l.itemId]);\nif (c === null) { issues.push(`יחידה \"${l.unit}\" לא מומרת – החוסר לא חושב`); got[l.itemId] = NaN; continue; }\ngot[l.itemId] = (got[l.itemId] || 0) + c;\n}\nconst out = [];\nfor (const ol of orderLines || []) {\nconst item = items[ol.itemId] || {};\nconst ordered = (num(ol.finalPacks) || 0) * (num(item.packSize) || 1);\nconst received = got[ol.itemId] || 0;\nif (Number.isNaN(received)) continue;\nconst pct = tolerancePct(item, ctx.supplierCategory, ctx.settings);\nconst short = withinTolerance(ordered, received, pct) ? 0 : Math.max(0, r3(ordered - received));\nout.push({ key: 'short|' + ol.id, reason: 'Shortage', orderLineId: ol.id, itemId: ol.itemId, ordered: r3(ordered), received: r3(received), qty: short });\n}\nreturn { requests: out, issues };\n}\nfunction shortagesWithoutOrder(note, ctx) {\nconst items = ctx.items || {};\nconst out = [];\nfor (const l of note.lines || []) {\nconst printed = num(l.qty), rec = num(l.receivedQty);\nif (!l.itemId || printed === null || rec === null || rec >= printed - EPS) continue;\nconst c = toCount(printed - rec, l.unit, items[l.itemId]);\nif (c === null) continue;\nout.push({ key: 'short|line|' + l.id, reason: 'Shortage', itemId: l.itemId, qty: r3(c), noteLineId: l.id });\n}\nreturn out;\n}\nfunction creditsAfterInvoice(results, shortages, invoice) {\nconst updates = [], creates = [];\nconst byItem = {};\nfor (const s of shortages || []) if (OPEN_STATUSES.includes(s.status)) (byItem[s.itemId] = byItem[s.itemId] || []).push(s);\nfor (const k of Object.keys(byItem)) byItem[k].sort(byDateThenKey);\nfor (const r of results) {\nconst list = byItem[r.itemId] || [];\nconst excess = (r.status === 'over' || r.status === 'not_received') ? r.diff : 0;\nlet remaining = excess;\nfor (const s of list) {\nif (remaining <= EPS) {\nupdates.push({ id: s.id, status: 'Dropped', note: `לא חויב בחשבונית ${invoice.docNumber || ''}`.trim() });\ncontinue;\n}\nconst take = Math.min(num(s.qty) || 0, remaining);\nremaining = r3(remaining - take);\nupdates.push({ id: s.id, qty: r3(take), paid: r.unitPrice, expected: 0, invoiceId: invoice.id });\n}\nif (remaining > EPS) {\ncreates.push({ key: 'over|' + r.invoiceLineIds[0], reason: 'Overbilled', itemId: r.itemId, qty: r3(remaining),\npaid: r.unitPrice, expected: 0, invoiceId: invoice.id, docDate: invoice.docDate, status: 'Open' });\n}\n}\nconst seen = new Set(results.map(r => r.itemId));\nfor (const k of Object.keys(byItem)) if (!seen.has(k)) for (const s of byItem[k]) {\nupdates.push({ id: s.id, status: 'Dropped', note: `לא חויב בחשבונית ${invoice.docNumber || ''}`.trim() });\n}\nreturn { updates, creates };\n}\nfunction parseCreditPeriod(text) {\nif (!text) return null;\nconst s = String(text);\nconst range = s.match(/(\\d{1,2})[./](\\d{1,2})[./](\\d{2,4})\\s*[-–עד]+\\s*(\\d{1,2})[./](\\d{1,2})[./](\\d{2,4})/);\nconst y4 = y => (String(y).length === 2 ? '20' + y : String(y));\nconst pad = x => String(x).padStart(2, '0');\nif (range) return { from: `${y4(range[3])}-${pad(range[2])}-${pad(range[1])}`, to: `${y4(range[6])}-${pad(range[5])}-${pad(range[4])}` };\nconst m = s.match(/(?:^|\\D)(\\d{1,2})[./-](\\d{4}|\\d{2})(?:\\D|$)/);\nif (m) {\nconst y = Number(y4(m[2])), mo = Number(m[1]);\nif (mo < 1 || mo > 12) return null;\nconst last = new Date(Date.UTC(y, mo, 0)).getUTCDate();\nreturn { from: `${y}-${pad(mo)}-01`, to: `${y}-${pad(mo)}-${pad(last)}` };\n}\nreturn null;\n}\nfunction allocateCredit(creditNote, requests, opts) {\nconst o = Object.assign({}, DEFAULTS, opts || {});\nconst period = parseCreditPeriod(creditNote.creditPeriodRead) ||\n{ from: addDays(creditNote.docDate, -o.creditLookbackDays), to: creditNote.docDate };\nconst pool = (requests || [])\n.filter(r => OPEN_STATUSES.includes(r.status) && r.docDate && r.docDate >= period.from && r.docDate <= period.to)\n.map(r => Object.assign({}, r, { creditedQty: num(r.creditedQty) || 0 }))\n.sort(byDateThenKey);\nconst touched = {}, issues = [];\nfor (const line of creditNote.lines || []) {\nconst qty = num(line.qty), amount = num(line.amount);\nconst qtyReqs = pool.filter(r => QTY_REASONS.includes(r.reason) && r.itemId === line.itemId && r.status !== 'Credited');\nif (line.itemId && qty !== null && qty > EPS && qtyReqs.length) {\nlet remaining = qty, expectedAmount = 0, priced = true;\nfor (const r of qtyReqs) {\nif (remaining <= EPS) break;\nconst open = r3((num(r.qty) || 0) - r.creditedQty);\nif (open <= EPS) continue;\nconst take = Math.min(open, remaining);\nr.creditedQty = r3(r.creditedQty + take);\nremaining = r3(remaining - take);\nif (r.creditedQty >= (num(r.qty) || 0) - EPS) r.status = 'Credited';\nif (num(r.paid) === null) priced = false; else expectedAmount += take * num(r.paid);\ntouched[r.id] = r;\n}\nif (remaining > EPS) issues.push(`${line.description || line.itemId}: זוכה ${fmt(qty)}, החוסר הפתוח ${fmt(qty - remaining)} – ${fmt(remaining)} עודף`);\nif (amount !== null && priced && Math.abs(amount - expectedAmount) > o.amountTolerance) {\nissues.push(`${line.description || line.itemId}: סכום הזיכוי ${r2(amount)} ₪, צפוי ${r2(expectedAmount)} ₪`);\n}\ncontinue;\n}\nconst priceReqs = pool.filter(r => PRICE_REASONS.includes(r.reason) && r.status !== 'Credited' && (!line.itemId || r.itemId === line.itemId));\nif (amount !== null && priceReqs.length) {\nlet sum = 0; const take = [];\nfor (const r of priceReqs) {\nif (sum >= amount - o.amountTolerance) break;\nsum += num(r.amount) || 0; take.push(r);\n}\nif (Math.abs(sum - amount) <= o.amountTolerance) {\nfor (const r of take) { r.status = 'Credited'; touched[r.id] = r; }\ncontinue;\n}\n}\nissues.push(`${line.description || line.itemId || 'שורה'}: אין בקשת זיכוי פתוחה שמתאימה`);\n}\nconst updates = Object.values(touched).map(r => ({ id: r.id, creditedQty: QTY_REASONS.includes(r.reason) ? r.creditedQty : null,\nstatus: r.status, creditNoteId: creditNote.id }));\nreturn { period, updates, issues, matchStatus: issues.length ? 'Credit Unmatched' : 'Credit Applied' };\n}\nfunction unbilledNotes(notes, suppliers, settings, today) {\nreturn (notes || []).filter(n => isApproved(n) && !(n.billedBy || []).length && n.docDate &&\ndaysBetween(n.docDate, today) > unbilledDays(suppliers[n.supplierId], settings))\n.map(n => ({ id: n.id, supplierId: n.supplierId, docNumber: n.docNumber, docDate: n.docDate, days: daysBetween(n.docDate, today) }));\n}\nfunction orderIdsOfNotes(notes) {\nreturn [...new Set((notes || []).map(n => n.orderId).filter(Boolean))];\n}\nconst R2D_DOC_HE = { 'Tax Invoice': 'חשבונית מס', 'Delivery Note': 'תעודת משלוח', Receipt: 'קבלה', 'Tax Invoice Receipt': 'חשבונית מס/קבלה', 'Credit Note': 'תעודת זיכוי', Other: 'מסמך' };\nconst R2D_ISSUES = ['Shortage', 'Billed > received', 'Billed not received', 'Billed < received'];\nconst R2D_ALERT = ['Partial', 'Missing Notes', 'Billed Twice', 'Credit Unmatched'];\nconst R2D_STATUS_HE = { Partial: 'יש הפרשים בין החשבונית לתעודות', 'Missing Notes': 'חסרות תעודות משלוח', 'Billed Twice': 'תעודה חויבה פעמיים', 'Credit Unmatched': 'זיכוי שלא הותאם' };\nconst gSel = v => (v && typeof v === 'object' && !Array.isArray(v)) ? v.name : (v || '');\nconst gFirst = v => (Array.isArray(v) ? v[0] : v) || '';\nconst gList = v => (Array.isArray(v) ? v : (v ? [v] : [])).filter(Boolean);\nconst gD10 = s => String(s || '').slice(0, 10);\nconst gEsc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\nfunction docModel(r) {\nconst f = r.fields || {};\nreturn {\nid: r.id, docType: gSel(f['Doc Type']), status: gSel(f.Status), supplierId: gFirst(f.Supplier), docNumber: String(f['Doc Number'] || ''),\ndocDate: gD10(f['Doc Date']), orderId: gFirst(f.Order), billedBy: gList(f['Billed By']), covers: gList(f['Covers Delivery Notes']),\nsubtotal: num(f.Subtotal), deliveryNoteNumbersRead: f['Delivery Note Numbers Read'] || '', creditPeriodRead: f['Credit Period Read'] || '',\nmatchStatus: gSel(f['Match Status']), matchedAt: f['Matched At'] || '', token: f.Token || '', name: f.Invoice || '',\n};\n}\nfunction lineModel(r) {\nconst f = r.fields || {};\nreturn {\nid: r.id, docId: gFirst(f.Invoice), itemId: gFirst(f.Item), lineNo: num(f['Line No']), description: f['Description Read'] || '',\nqty: num(f.Qty), receivedQty: num(f['Received Qty']), unit: f.Unit || '', lineTotal: num(f['Line Total']), issues: gList(f.Issue).map(gSel),\n};\n}\nfunction itemsMap(itemRecs) {\nconst out = {};\nfor (const r of itemRecs) {\nconst f = r.fields || {};\nout[r.id] = { name: f.Item || '', countUnit: gSel(f['Count Unit']), packName: f['Pack Name'] || '', packSize: num(f['Pack Size']),\nqtyTolerancePct: num(f['Qty Tolerance %']), currentCost: num(f['Current Cost']) };\n}\nreturn out;\n}\nfunction creditModel(r, docById) {\nconst f = r.fields || {};\nconst invoices = gList(f.Invoice);\nconst ownDate = gD10(f['Doc Date']);\nconst linked = invoices.map(id => docById[id]).filter(Boolean).sort((a, b) => a.docDate.localeCompare(b.docDate))[0];\nreturn {\nid: r.id, key: f.Key || '', reason: gSel(f.Reason), status: gSel(f.Status), supplierId: gFirst(f.Supplier), itemId: gFirst(f.Item),\nqty: num(f.Qty), creditedQty: num(f['Credited Qty']), paid: num(f.Paid), amount: num(f.Amount), orderLineId: gFirst(f['Order Line']),\ndocDate: ownDate || (linked ? linked.docDate : ''), invoices, creditNotes: gList(f['Credit Note']),\n};\n}\n/**\n* job: {restaurant, baseId, invoiceId}\n* recs: {docs, lines, items, suppliers, orderLines, credits, settings}  (Airtable records)\n* Returns {skip?, docType, matchStatus, invoiceUpdates, lineUpdates, creditUpserts, creditUpdates, alert, priceCheck, rerun}\n*/\nfunction planMatch(job, recs, nowIso, pageBase) {\nconst now = nowIso || new Date().toISOString();\nconst today = now.slice(0, 10);\nconst out = { docType: '', matchStatus: '', invoiceUpdates: [], lineUpdates: [], creditUpserts: [], creditUpdates: [], alert: '', priceCheck: false, rerun: [], issues: [] };\nconst docs = (recs.docs || []).map(docModel);\nconst docById = {}; docs.forEach(d => { docById[d.id] = d; });\nconst doc = docById[job.invoiceId];\nif (!doc) return Object.assign(out, { skip: 'המסמך לא נמצא' });\nout.docType = doc.docType;\nif (!isApproved(doc)) return Object.assign(out, { skip: 'המסמך לא מאושר (' + doc.status + ')' });\nconst lines = (recs.lines || []).map(lineModel);\nconst linesOf = id => lines.filter(l => l.docId === id).sort((a, b) => (a.lineNo || 0) - (b.lineNo || 0));\nconst items = itemsMap(recs.items || []);\nconst settingsF = recs.settings || {};\nconst settings = { produceTolerancePct: num(settingsF['Produce Tolerance %']), unbilledDays: num(settingsF['Unbilled Days']) };\nconst supRec = (recs.suppliers || []).find(s => s.id === doc.supplierId);\nconst supplierName = supRec ? (supRec.fields.Supplier || '') : '';\nconst supplierCategory = supRec ? gSel(supRec.fields.Category) : '';\nconst ctx = { items, supplierCategory, settings };\nconst credits = (recs.credits || []).map(r => creditModel(r, docById));\nconst creditByKey = {}; credits.forEach(c => { if (c.key) creditByKey[c.key] = c; });\nconst supplierDocs = docs.filter(d => d.supplierId && d.supplierId === doc.supplierId);\nconst docLabel = (R2D_DOC_HE[doc.docType] || 'מסמך') + ' ' + doc.docNumber;\nconst invUpdate = { id: doc.id, 'Matched At': now };\nout.invoiceUpdates.push(invUpdate);\nconst isInvoiceType = t => t === 'Tax Invoice' || t === 'Tax Invoice Receipt';\nconst touchedByInvoice = c => c.invoices.some(id => docById[id] && isInvoiceType(docById[id].docType));\nconst finish = (status, issues) => {\nout.matchStatus = status;\nout.issues = issues;\nif (status) invUpdate['Match Status'] = status;\ninvUpdate['Match Issues'] = issues.join('\\n');\nif (R2D_ALERT.includes(status)) {\nconst link = pageBase && doc.token ? pageBase + encodeURIComponent(job.restaurant || '') + '?id=' + doc.id + '&t=' + doc.token : '';\nout.alert = '<b>התאמת מסמכים – ' + gEsc(supplierName) + ', ' + gEsc(docLabel) + '</b>\\n' + gEsc(R2D_STATUS_HE[status] || status) +\n(issues.length ? '\\n' + issues.slice(0, 12).map(i => '• ' + gEsc(i)).join('\\n') : '') +\n(link ? '\\n\\n<a href=\"' + gEsc(link) + '\">לדף המסמך</a>' : '');\n}\nreturn out;\n};\nif (doc.docType === 'Delivery Note') {\nout.priceCheck = true;\nconst issues = [];\nlet wanted = [];\nif (doc.orderId) {\nconst oLines = (recs.orderLines || []).filter(r => gFirst(r.fields.Order) === doc.orderId && gFirst(r.fields.Item))\n.map(r => ({ id: r.id, itemId: gFirst(r.fields.Item), finalPacks: num(r.fields['Final Packs']) }));\nconst orderNotes = supplierDocs.filter(d => d.docType === 'Delivery Note' && isApproved(d) && d.orderId === doc.orderId);\nconst noteLines = [].concat(...orderNotes.map(n => linesOf(n.id)));\nconst s = shortagesForOrder(oLines, noteLines, ctx);\nissues.push(...s.issues);\nconst lastDate = orderNotes.map(n => n.docDate).sort().pop() || doc.docDate;\nwanted = s.requests.map(r => Object.assign(r, { docDate: lastDate }));\n} else {\nwanted = shortagesWithoutOrder({ lines: linesOf(doc.id) }, ctx).map(r => Object.assign(r, { docDate: doc.docDate }));\n}\nfor (const r of wanted) {\nconst ex = creditByKey[r.key];\nif (ex && (['Credited', 'Dropped'].includes(ex.status) || touchedByInvoice(ex))) continue; // never overwrite a closed or invoiced request\nif (r.qty <= EPS) {\nif (ex && OPEN_STATUSES.includes(ex.status)) out.creditUpserts.push({ Key: r.key, Status: 'Dropped', Note: 'החוסר התקבל בתעודה ' + doc.docNumber });\ncontinue;\n}\nconst paid = ex && ex.paid !== null ? ex.paid : (items[r.itemId] ? items[r.itemId].currentCost : null);\nconst row = { Key: r.key, Reason: 'Shortage', Supplier: [doc.supplierId], Item: [r.itemId], Invoice: [doc.id], 'Doc Date': r.docDate || null,\nQty: r.qty, Paid: paid, Expected: 0, Amount: paid === null ? null : r2(paid * r.qty) };\nif (r.orderLineId) row['Order Line'] = [r.orderLineId];\nif (!ex) row.Status = 'Open';\nconst it = items[r.itemId] || {};\nrow.Note = 'חסר ' + fmt(r.qty) + ' ' + (it.countUnit || '') + ' ' + (it.name || '') + ' בתעודה ' + doc.docNumber + (paid === null ? '' : '. מחיר לפי העלות הנוכחית עד שתגיע חשבונית');\nout.creditUpserts.push(row);\n}\ninvUpdate['Match Status'] = doc.billedBy.length ? (doc.billedBy.length > 1 ? 'Billed Twice' : 'Billed') : 'Not Billed';\nconst nr = normDocNumber(doc.docNumber);\nout.rerun = supplierDocs.filter(d => isInvoiceType(d.docType) && isApproved(d) && d.id !== doc.id &&\nparseDocNumbers(d.deliveryNoteNumbersRead).includes(nr) && (!d.matchedAt || d.matchStatus === 'Missing Notes')).map(d => d.id);\nout.matchStatus = invUpdate['Match Status'];\ninvUpdate['Match Issues'] = issues.join('\\n');\nout.issues = issues;\nreturn out;\n}\nif (isInvoiceType(doc.docType)) {\nout.priceCheck = true;\nconst usesNotes = supplierUsesNotes(supplierDocs, doc.docDate || today);\nif (!usesNotes) return finish('No Notes', []);\nconst toNote = d => ({ id: d.id, supplierId: d.supplierId, docNumber: d.docNumber, docDate: d.docDate, status: d.status, billedBy: d.billedBy, orderId: d.orderId, lines: linesOf(d.id) });\nconst candidates = supplierDocs.filter(d => d.docType === 'Delivery Note' && isApproved(d)).map(toNote);\nconst inv = { id: doc.id, supplierId: doc.supplierId, docDate: doc.docDate, docNumber: doc.docNumber, subtotal: doc.subtotal,\ndeliveryNoteNumbersRead: doc.deliveryNoteNumbersRead, lines: linesOf(doc.id) };\nconst found = findDeliveryNotes(inv, candidates, items);\nconst notes = candidates.filter(n => found.notes.includes(n.id));\ninvUpdate['Covers Delivery Notes'] = found.notes;\nfor (const d of supplierDocs) {\nif (d.docType === 'Delivery Note' && d.billedBy.includes(doc.id) && !found.notes.includes(d.id)) {\nconst others = d.billedBy.filter(id => id !== doc.id);\nout.invoiceUpdates.push({ id: d.id, 'Match Status': others.length ? (others.length > 1 ? 'Billed Twice' : 'Billed') : 'Not Billed' });\n}\n}\nif (found.method === 'none') return finish('Missing Notes', [found.reason || 'לא נמצאו תעודות משלוח לחשבונית']);\nconst twice = new Set(found.billedTwice.map(b => b.noteId));\nfor (const n of notes) out.invoiceUpdates.push({ id: n.id, 'Match Status': twice.has(n.id) ? 'Billed Twice' : 'Billed' });\nconst orders = orderIdsOfNotes(notes);\nif (orders.length === 1) invUpdate.Order = orders;\nif (found.missingNumbers.length) {\nreturn finish('Missing Notes', ['תעודות שמודפסות בחשבונית ולא נמצאו במערכת: ' + found.missingNumbers.join(', ') + '. לבקש עותק או לצלם אותן.']);\n}\nif (found.billedTwice.length) {\nreturn finish('Billed Twice', found.billedTwice.map(b => 'תעודה ' + b.docNumber + ' כבר חויבה בחשבונית ' +\nb.otherInvoices.map(id => docById[id] ? docById[id].docNumber : id).join(', ')));\n}\nconst cmp = compareInvoice(inv, notes, ctx);\nconst issues = cmp.issues.slice();\nif (found.method === 'amount') issues.unshift('הותאם לפי סכום (' + notes.map(n => n.docNumber).join(', ') + '), לבדוק');\nconst lineById = {}; inv.lines.forEach(l => { lineById[l.id] = l; });\nfor (const u of cmp.lineUpdates) {\nconst keep = ((lineById[u.lineId] || {}).issues || []).filter(i => !R2D_ISSUES.includes(i));\nout.lineUpdates.push({ id: u.lineId, 'Delivered Qty': u.deliveredQty, 'Billed vs Delivered': u.billedVsDelivered, Issue: u.issue ? keep.concat(u.issue) : keep });\n}\nconst noteLineIds = new Set([].concat(...notes.map(n => n.lines.map(l => l.id))));\nconst orderLineIds = new Set((recs.orderLines || []).filter(r => orders.includes(gFirst(r.fields.Order))).map(r => r.id));\nconst shortages = credits.filter(c => c.reason === 'Shortage' && OPEN_STATUSES.includes(c.status) &&\n((c.orderLineId && orderLineIds.has(c.orderLineId)) || (c.key.startsWith('short|line|') && noteLineIds.has(c.key.slice(11)))));\nconst ca = creditsAfterInvoice(cmp.results, shortages, inv);\nconst byId = {}; credits.forEach(c => { byId[c.id] = c; });\nfor (const u of ca.updates) {\nconst c = byId[u.id];\nif (u.status === 'Dropped') { out.creditUpdates.push({ id: u.id, Status: 'Dropped', Note: u.note }); continue; }\nconst paid = u.paid === null || u.paid === undefined ? c.paid : u.paid;\nout.creditUpdates.push({ id: u.id, Qty: u.qty, Paid: paid, Expected: 0, Amount: paid === null ? null : r2(paid * u.qty),\nInvoice: Array.from(new Set(c.invoices.concat(doc.id))),\n        ...(u.paid === null || u.paid === undefined || c.reason !== 'Shortage' ? {} : { Note: 'חסר ' + fmt(u.qty) + ' ' + ((items[c.itemId] || {}).countUnit || '') + ' ' + ((items[c.itemId] || {}).name || '') +\n          (c.invoices.map(id => docById[id]).filter(d => d && d.docType === 'Delivery Note').map(d => ' בתעודה ' + d.docNumber).join(',') || '') + '. מחיר לפי חשבונית ' + doc.docNumber }) });\n}\nconst created = new Set();\nfor (const c of ca.creates) {\nconst ex = creditByKey[c.key];\ncreated.add(c.key);\nif (ex && ['Credited', 'Dropped'].includes(ex.status)) continue;\nconst it = items[c.itemId] || {};\nconst row = { Key: c.key, Reason: 'Overbilled', Supplier: [doc.supplierId], Item: [c.itemId], Invoice: [doc.id], 'Doc Date': c.docDate || null,\nQty: c.qty, Paid: c.paid, Expected: 0, Amount: c.paid === null ? null : r2(c.paid * c.qty),\nNote: 'חויב ' + fmt(c.qty) + ' ' + (it.countUnit || '') + ' ' + (it.name || '') + ' מעבר למה שהתקבל, חשבונית ' + doc.docNumber };\nif (!ex) row.Status = 'Open';\nout.creditUpserts.push(row);\n}\nfor (const c of credits) {\nif (c.reason === 'Overbilled' && c.status === 'Open' && c.invoices.includes(doc.id) && !created.has(c.key)) {\nout.creditUpdates.push({ id: c.id, Status: 'Dropped', Note: 'בבדיקה חוזרת של חשבונית ' + doc.docNumber + ' אין פער' });\n}\n}\nreturn finish(cmp.matchStatus, issues);\n}\nif (doc.docType === 'Credit Note') {\nconst cn = { id: doc.id, docDate: doc.docDate, creditPeriodRead: doc.creditPeriodRead,\nlines: linesOf(doc.id).map(l => ({ id: l.id, itemId: l.itemId, description: l.description || (items[l.itemId] || {}).name,\nqty: l.itemId ? toCount(l.qty, l.unit, items[l.itemId]) : null, amount: l.lineTotal })) };\nconst reqs = credits.filter(c => c.supplierId === doc.supplierId);\nconst a = allocateCredit(cn, reqs);\nconst byId = {}; reqs.forEach(c => { byId[c.id] = c; });\nfor (const u of a.updates) {\nconst c = byId[u.id];\nconst row = { id: u.id, Status: u.status, 'Credit Note': Array.from(new Set(c.creditNotes.concat(doc.id))) };\nif (u.creditedQty !== null) row['Credited Qty'] = u.creditedQty;\nif (u.status === 'Credited') row['Closed At'] = now;\nout.creditUpdates.push(row);\n}\nreturn finish(a.matchStatus, a.issues);\n}\nout.priceCheck = true;\nreturn out;\n}\nconst PAGE_PATH = '/webhook/YOUR_REVIEW_PAGE_WEBHOOK_ID/pilot-invoice/';\nconst job = $('Loop Invoices').first().json;\nconst all = n => $(n).all().map(i => i.json).filter(r => r && r.id);\nconst settings = ($('Get Settings').all().map(i => i.json).find(r => r && r.fields) || {}).fields || {};\nconst base = String(settings['n8n Base URL'] || '').trim().replace(/\\/+$/, '');\nconst o = planMatch(job, {\ndocs: all('Get Documents'), lines: all('Get Lines'), items: all('Get Items'), suppliers: all('Get Suppliers'),\norderLines: all('Get Order Lines'), credits: all('Get Credits'), settings,\n}, new Date().toISOString(), base ? base + PAGE_PATH : '');\nreturn [{ json: Object.assign({ restaurant: job.restaurant, baseId: job.baseId, invoiceId: job.invoiceId, chatId: String(settings['Alert Chat ID'] || '').trim() }, o) }];\n"
+      }
+    },
+    {
+      "id": "b44d01f8-8442-4037-af36-4eb312f6a2c8",
+      "name": "Credit Rows",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1.1,
+      "position": [
+        3808,
+        0
+      ],
+      "parameters": {
+        "fieldToSplitOut": "creditUpserts",
+        "options": {}
+      }
+    },
+    {
+      "id": "afb38da4-f23c-4cba-bc80-1d2283cc99d5",
+      "name": "Upsert Credits",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        4032,
+        0
+      ],
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "resource": "record",
+        "operation": "upsert",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Loop Invoices').first().json.baseId }}"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ 'Credit Requests' }}"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "matchingColumns": [
+            "Key"
+          ],
+          "value": {},
+          "schema": [
+            {
+              "id": "Key",
+              "displayName": "Key",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Reason",
+              "displayName": "Reason",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Supplier",
+              "displayName": "Supplier",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "array",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Item",
+              "displayName": "Item",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "array",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Invoice",
+              "displayName": "Invoice",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "array",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Doc Date",
+              "displayName": "Doc Date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Qty",
+              "displayName": "Qty",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Paid",
+              "displayName": "Paid",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Expected",
+              "displayName": "Expected",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Amount",
+              "displayName": "Amount",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Order Line",
+              "displayName": "Order Line",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "array",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Status",
+              "displayName": "Status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Note",
+              "displayName": "Note",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ]
+        },
+        "options": {
+          "typecast": true
+        }
+      }
+    },
+    {
+      "id": "de6c18e4-7978-48b5-ab22-3e91ea150470",
+      "name": "Credit Changes",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1.1,
+      "position": [
+        3808,
+        192
+      ],
+      "parameters": {
+        "fieldToSplitOut": "creditUpdates",
+        "options": {}
+      }
+    },
+    {
+      "id": "39bdc45e-0d37-44bb-814a-d96af530d0cd",
+      "name": "Update Credits",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        4032,
+        192
+      ],
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "resource": "record",
+        "operation": "update",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Loop Invoices').first().json.baseId }}"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ 'Credit Requests' }}"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "matchingColumns": [
+            "id"
+          ],
+          "value": {},
+          "schema": [
+            {
+              "id": "id",
+              "displayName": "id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Status",
+              "displayName": "Status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Note",
+              "displayName": "Note",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Qty",
+              "displayName": "Qty",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Paid",
+              "displayName": "Paid",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Expected",
+              "displayName": "Expected",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Amount",
+              "displayName": "Amount",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Invoice",
+              "displayName": "Invoice",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "array",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Credit Note",
+              "displayName": "Credit Note",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "array",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Credited Qty",
+              "displayName": "Credited Qty",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Closed At",
+              "displayName": "Closed At",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ]
+        },
+        "options": {
+          "typecast": true
+        }
+      }
+    },
+    {
+      "id": "532c4241-d8e6-4d5c-881b-146a4f4e04ac",
+      "name": "Line Changes",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1.1,
+      "position": [
+        3808,
+        384
+      ],
+      "parameters": {
+        "fieldToSplitOut": "lineUpdates",
+        "options": {}
+      }
+    },
+    {
+      "id": "3487e37b-ca66-4191-8584-f580b83ad88d",
+      "name": "Update Lines",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        4032,
+        384
+      ],
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "resource": "record",
+        "operation": "update",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Loop Invoices').first().json.baseId }}"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ 'Invoice Lines' }}"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "matchingColumns": [
+            "id"
+          ],
+          "value": {},
+          "schema": [
+            {
+              "id": "id",
+              "displayName": "id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Delivered Qty",
+              "displayName": "Delivered Qty",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Billed vs Delivered",
+              "displayName": "Billed vs Delivered",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Issue",
+              "displayName": "Issue",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "array",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ]
+        },
+        "options": {
+          "typecast": true
+        }
+      }
+    },
+    {
+      "id": "3729a3aa-44fd-4aac-8936-68dd42630a67",
+      "name": "Document Changes",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1.1,
+      "position": [
+        3808,
+        576
+      ],
+      "parameters": {
+        "fieldToSplitOut": "invoiceUpdates",
+        "options": {}
+      }
+    },
+    {
+      "id": "1c65b2dd-2e2e-4edb-a1f8-94127d49ff09",
+      "name": "Update Documents",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        4032,
+        576
+      ],
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "resource": "record",
+        "operation": "update",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Loop Invoices').first().json.baseId }}"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "Invoices"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "matchingColumns": [
+            "id"
+          ],
+          "value": {},
+          "schema": [
+            {
+              "id": "id",
+              "displayName": "id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Matched At",
+              "displayName": "Matched At",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Match Status",
+              "displayName": "Match Status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Match Issues",
+              "displayName": "Match Issues",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Covers Delivery Notes",
+              "displayName": "Covers Delivery Notes",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "array",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Order",
+              "displayName": "Order",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "array",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ]
+        },
+        "options": {
+          "typecast": true
+        }
+      }
+    },
+    {
+      "id": "292662c4-2c97-4386-9edc-4a108824f551",
+      "name": "Alert?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        3808,
+        768
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "leftValue": "={{ !!$json.alert && !!$json.chatId }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "ad27a406-24a8-4396-9fb9-12f8d32c156c",
+      "name": "Match Alert",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        4032,
+        768
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "sendMessage",
+        "chatId": "={{ $json.chatId }}",
+        "text": "={{ $json.alert }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "disable_web_page_preview": true,
+          "parse_mode": "HTML"
+        }
+      }
+    },
+    {
+      "id": "1d2ec9be-ce3c-4284-bcdf-6be7274a0246",
+      "name": "Rerun Invoices",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1.1,
+      "position": [
+        3808,
+        960
+      ],
+      "parameters": {
+        "fieldToSplitOut": "rerun",
+        "options": {}
+      }
+    },
+    {
+      "id": "71b2b9cc-cb1a-42d9-92ae-38a73175beb8",
+      "name": "Rerun Match",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        4032,
+        960
+      ],
+      "parameters": {
+        "source": "database",
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $workflow.id }}"
+        },
+        "mode": "each",
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "restaurant": "={{ $('Loop Invoices').first().json.restaurant }}",
+            "baseId": "={{ $('Loop Invoices').first().json.baseId }}",
+            "invoiceId": "={{ $json.rerun }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "restaurant",
+              "displayName": "restaurant",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "baseId",
+              "displayName": "baseId",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "invoiceId",
+              "displayName": "invoiceId",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {
+          "waitForSubWorkflow": false
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "5e379e9f-f74d-4f10-be1f-7cd29925fe86",
+      "name": "Price Check?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        3808,
+        1152
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "leftValue": "={{ !!$json.priceCheck && !$json.skip && ($('Loop Invoices').first().json.source === 'approval' || !$('Get Invoice').first().json.fields?.['Priced At']) }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "37df4fba-00aa-4676-8cef-0ebb9b061abd",
+      "name": "Price Check",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        4032,
+        1232
+      ],
+      "parameters": {
+        "source": "database",
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_R6A_WORKFLOW_ID",
+          "cachedResultName": "R6a - Price Check"
+        },
+        "mode": "once",
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "restaurant": "={{ $('Loop Invoices').first().json.restaurant }}",
+            "baseId": "={{ $('Loop Invoices').first().json.baseId }}",
+            "invoiceId": "={{ $('Loop Invoices').first().json.invoiceId }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "restaurant",
+              "displayName": "restaurant",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "baseId",
+              "displayName": "baseId",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "invoiceId",
+              "displayName": "invoiceId",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {
+          "waitForSubWorkflow": false
+        }
+      },
+      "executeOnce": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "3325be66-b83e-4d6b-a957-9776ff36bc7b",
+      "name": "Loop Invoices",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        1568,
+        1296
+      ],
+      "parameters": {
+        "batchSize": 1,
+        "options": {}
+      }
+    },
+    {
+      "id": "c4780732-80a6-48f5-ad9c-4a2d583c7e85",
+      "name": "Daily 05:40",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        224,
+        1152
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "days",
+              "daysInterval": 1,
+              "triggerAtHour": 5,
+              "triggerAtMinute": 40
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "54808c32-09a8-4f4f-bae6-6f9d6f59533f",
+      "name": "Get Active Restaurants",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        448,
+        1152
+      ],
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "resource": "record",
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_DIRECTORY_BASE_ID"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "Restaurants"
+        },
+        "filterByFormula": "AND({Active}, {Base ID} != '', {Code} != '')",
+        "returnAll": true,
+        "options": {}
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "342d965a-6ec9-44d8-8b8e-222ff26a7897",
+      "name": "Get Unmatched Documents",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        672,
+        1152
+      ],
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "resource": "record",
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $json.fields?.['Base ID'] || 'none' }}"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "Invoices"
+        },
+        "filterByFormula": "=AND(OR({Status} = 'Approved', {Status} = 'Auto Approved', {Status} = 'Exported'), {Matched At} = '', IS_AFTER({Doc Date}, '{{ $now.setZone('Asia/Jerusalem').minus({ days: 61 }).toISODate() }}'))",
+        "returnAll": true,
+        "options": {}
+      }
+    },
+    {
+      "id": "b6c44a05-0f50-4c14-842e-5fe6ec5c42b8",
+      "name": "Schedule Job",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        896,
+        1152
+      ],
+      "parameters": {
+        "mode": "manual",
+        "includeOtherFields": false,
+        "options": {},
+        "assignments": {
+          "assignments": [
+            {
+              "id": "j0",
+              "name": "restaurant",
+              "type": "string",
+              "value": "={{ $('Get Active Restaurants').item.json.fields.Code }}"
+            },
+            {
+              "id": "j1",
+              "name": "baseId",
+              "type": "string",
+              "value": "={{ $('Get Active Restaurants').item.json.fields['Base ID'] }}"
+            },
+            {
+              "id": "j2",
+              "name": "invoiceId",
+              "type": "string",
+              "value": "={{ $json.id }}"
+            },
+            {
+              "id": "j3",
+              "name": "docDate",
+              "type": "string",
+              "value": "={{ String($json.fields?.['Doc Date'] || '') }}"
+            },
+            {
+              "id": "j4",
+              "name": "rank",
+              "type": "number",
+              "value": "={{ String($json.fields?.['Doc Type'] || '') === 'Delivery Note' ? 0 : 1 }}"
+            },
+            {
+              "id": "j5",
+              "name": "source",
+              "type": "string",
+              "value": "schedule"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "d973956d-28dd-4171-866f-5e44efaf0747",
+      "name": "Oldest First",
+      "type": "n8n-nodes-base.sort",
+      "typeVersion": 1,
+      "position": [
+        1120,
+        1152
+      ],
+      "parameters": {
+        "type": "simple",
+        "sortFieldsUi": {
+          "sortField": [
+            {
+              "fieldName": "docDate",
+              "order": "ascending"
+            },
+            {
+              "fieldName": "rank",
+              "order": "ascending"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "514f1b66-ee48-43b0-a3bb-0d01c1cd06cb",
+      "name": "Backfill (manual)",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        960
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "a04a954f-5ee4-4766-9161-823084b199af",
+      "name": "Backfill Restaurant",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        224,
+        960
+      ],
+      "parameters": {
+        "mode": "manual",
+        "includeOtherFields": false,
+        "options": {},
+        "assignments": {
+          "assignments": [
+            {
+              "id": "j0",
+              "name": "restaurant",
+              "type": "string",
+              "value": "pilot"
+            },
+            {
+              "id": "j1",
+              "name": "backfill",
+              "type": "boolean",
+              "value": "true"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "2b935b9f-bb95-4b06-8e09-d3e0263c53f0",
+      "name": "Find Backfill Restaurant",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        448,
+        960
+      ],
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "resource": "record",
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_DIRECTORY_BASE_ID"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "Restaurants"
+        },
+        "filterByFormula": "=AND({Active}, {Base ID} != '', {Code} = '{{ String($json.restaurant || '').toLowerCase().replace(/[^a-z0-9-]/g, '') || 'none' }}')",
+        "limit": 1,
+        "returnAll": false,
+        "options": {}
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "057df833-9207-405e-8954-3887ac821f33",
+      "name": "Get Approved Documents",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        672,
+        960
+      ],
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "resource": "record",
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $json.fields?.['Base ID'] || 'none' }}"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "Invoices"
+        },
+        "filterByFormula": "OR({Status} = 'Approved', {Status} = 'Auto Approved', {Status} = 'Exported')",
+        "returnAll": true,
+        "options": {}
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "696d2bc0-eb7c-4700-b834-3f7064f68148",
+      "name": "Backfill Job",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        896,
+        960
+      ],
+      "parameters": {
+        "mode": "manual",
+        "includeOtherFields": false,
+        "options": {},
+        "assignments": {
+          "assignments": [
+            {
+              "id": "j0",
+              "name": "restaurant",
+              "type": "string",
+              "value": "={{ $('Find Backfill Restaurant').first().json.fields.Code }}"
+            },
+            {
+              "id": "j1",
+              "name": "baseId",
+              "type": "string",
+              "value": "={{ $('Find Backfill Restaurant').first().json.fields['Base ID'] }}"
+            },
+            {
+              "id": "j2",
+              "name": "invoiceId",
+              "type": "string",
+              "value": "={{ $json.id }}"
+            },
+            {
+              "id": "j3",
+              "name": "docDate",
+              "type": "string",
+              "value": "={{ String($json.fields?.['Doc Date'] || '') }}"
+            },
+            {
+              "id": "j4",
+              "name": "rank",
+              "type": "number",
+              "value": "={{ String($json.fields?.['Doc Type'] || '') === 'Delivery Note' ? 0 : 1 }}"
+            },
+            {
+              "id": "j5",
+              "name": "source",
+              "type": "string",
+              "value": "backfill"
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "connections": {
+    "From Approval": {
+      "main": [
+        [
+          {
+            "node": "Approval Job",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Approval Job": {
+      "main": [
+        [
+          {
+            "node": "Valid Job",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Valid Job": {
+      "main": [
+        [
+          {
+            "node": "Loop Invoices",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Invoice": {
+      "main": [
+        [
+          {
+            "node": "Get Documents",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Documents": {
+      "main": [
+        [
+          {
+            "node": "Get Lines",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Lines": {
+      "main": [
+        [
+          {
+            "node": "Get Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Items": {
+      "main": [
+        [
+          {
+            "node": "Get Suppliers",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Suppliers": {
+      "main": [
+        [
+          {
+            "node": "Get Order Lines",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Order Lines": {
+      "main": [
+        [
+          {
+            "node": "Get Credits",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Credits": {
+      "main": [
+        [
+          {
+            "node": "Get Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Settings": {
+      "main": [
+        [
+          {
+            "node": "Match Document",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Match Document": {
+      "main": [
+        [
+          {
+            "node": "Credit Rows",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Credit Changes",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Line Changes",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Document Changes",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Alert?",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Rerun Invoices",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Price Check?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Credit Rows": {
+      "main": [
+        [
+          {
+            "node": "Upsert Credits",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Credit Changes": {
+      "main": [
+        [
+          {
+            "node": "Update Credits",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Line Changes": {
+      "main": [
+        [
+          {
+            "node": "Update Lines",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Document Changes": {
+      "main": [
+        [
+          {
+            "node": "Update Documents",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Alert?": {
+      "main": [
+        [
+          {
+            "node": "Match Alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Rerun Invoices": {
+      "main": [
+        [
+          {
+            "node": "Rerun Match",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Price Check?": {
+      "main": [
+        [
+          {
+            "node": "Price Check",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Loop Invoices",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Price Check": {
+      "main": [
+        [
+          {
+            "node": "Loop Invoices",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Loop Invoices": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Get Invoice",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Daily 05:40": {
+      "main": [
+        [
+          {
+            "node": "Get Active Restaurants",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Active Restaurants": {
+      "main": [
+        [
+          {
+            "node": "Get Unmatched Documents",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Unmatched Documents": {
+      "main": [
+        [
+          {
+            "node": "Schedule Job",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Schedule Job": {
+      "main": [
+        [
+          {
+            "node": "Oldest First",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Oldest First": {
+      "main": [
+        [
+          {
+            "node": "Valid Job",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Backfill (manual)": {
+      "main": [
+        [
+          {
+            "node": "Backfill Restaurant",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Backfill Restaurant": {
+      "main": [
+        [
+          {
+            "node": "Find Backfill Restaurant",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find Backfill Restaurant": {
+      "main": [
+        [
+          {
+            "node": "Get Approved Documents",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Approved Documents": {
+      "main": [
+        [
+          {
+            "node": "Backfill Job",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Backfill Job": {
+      "main": [
+        [
+          {
+            "node": "Oldest First",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Jerusalem"
+  },
+  "pinData": {}
+}

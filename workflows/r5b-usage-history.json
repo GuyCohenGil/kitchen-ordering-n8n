@@ -1,0 +1,713 @@
+{
+  "name": "R5b - Usage History",
+  "nodes": [
+    {
+      "id": "1047397e-534c-45b3-a8d5-b76d772a7b01",
+      "name": "Daily 05:50",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "days",
+              "daysInterval": 1,
+              "triggerAtHour": 5,
+              "triggerAtMinute": 50
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "e48b01a0-5560-4418-ac9e-9778c31ad8a7",
+      "name": "Get Holidays",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        224,
+        100
+      ],
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "resource": "record",
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_DIRECTORY_BASE_ID"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "Holidays"
+        },
+        "filterByFormula": "=AND(IS_AFTER({Date}, '{{ $now.setZone('Asia/Jerusalem').minus({ days: 40 }).toISODate() }}'), IS_BEFORE({Date}, '{{ $now.setZone('Asia/Jerusalem').plus({ days: 1 }).toISODate() }}'))",
+        "returnAll": true,
+        "options": {}
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "8624cc60-ce56-4d3c-92ed-29e74ad7b575",
+      "name": "Get Active Restaurants",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        448,
+        100
+      ],
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "resource": "record",
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_DIRECTORY_BASE_ID"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "Restaurants"
+        },
+        "filterByFormula": "AND({Active}, {Base ID} != '', {Code} != '')",
+        "returnAll": true,
+        "options": {}
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "7695faae-bf44-42f3-8d80-d65c2e782efc",
+      "name": "Get Items",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        896,
+        0
+      ],
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "resource": "record",
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Loop Restaurants').first().json.fields?.['Base ID'] || 'none' }}"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "Items"
+        },
+        "filterByFormula": "{Active}",
+        "returnAll": true,
+        "options": {}
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "c033af2f-bbac-465a-826e-838494da83c4",
+      "name": "Get Counts",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        1120,
+        0
+      ],
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "resource": "record",
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Loop Restaurants').first().json.fields?.['Base ID'] || 'none' }}"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "Counts"
+        },
+        "filterByFormula": "=IS_AFTER({Date}, '{{ $now.setZone('Asia/Jerusalem').minus({ days: 35 }).toISODate() }}')",
+        "returnAll": true,
+        "options": {}
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "877e81e2-d37f-4f89-bb43-8940532f66e1",
+      "name": "Get Invoices",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        1344,
+        0
+      ],
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "resource": "record",
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Loop Restaurants').first().json.fields?.['Base ID'] || 'none' }}"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "Invoices"
+        },
+        "filterByFormula": "=AND(IS_AFTER({Doc Date}, '{{ $now.setZone('Asia/Jerusalem').minus({ days: 35 }).toISODate() }}'), OR({Status} = 'Approved', {Status} = 'Auto Approved', {Status} = 'Exported'))",
+        "returnAll": true,
+        "options": {}
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "995ae7b1-9102-4e53-85db-ffc74c55602e",
+      "name": "Get Lines",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        1568,
+        0
+      ],
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "resource": "record",
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Loop Restaurants').first().json.fields?.['Base ID'] || 'none' }}"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ 'Invoice Lines' }}"
+        },
+        "filterByFormula": "={{ $('Get Invoices').all().filter(i => i.json.id).length ? 'OR(' + $('Get Invoices').all().filter(i => i.json.id).map(i => \"LEFT({Line Key}, 17) = '\" + i.json.id + \"'\").join(', ') + ')' : 'FALSE()' }}",
+        "returnAll": true,
+        "options": {}
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "fbe2bbcb-6ba7-4309-8c4a-b586cd09def3",
+      "name": "Get History",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        1792,
+        0
+      ],
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "resource": "record",
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Loop Restaurants').first().json.fields?.['Base ID'] || 'none' }}"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ 'Usage History' }}"
+        },
+        "filterByFormula": "=IS_AFTER({To}, '{{ $now.setZone('Asia/Jerusalem').minus({ days: 21 }).toISODate() }}')",
+        "returnAll": true,
+        "options": {}
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "d68b1bff-3bd0-4de5-8a50-f03e848d1709",
+      "name": "Build History",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2016,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "// R5 stage 0 – data collection for demand forecasting.\n// Two pure functions, copied into n8n Code nodes:\n//   buildHistory  -> R5b node \"Build History\"  (rows for Usage History)\n//   holidayRows   -> R5a node \"Map Holidays\"   (rows for Directory > Holidays)\n// Receiving / unit logic is the same as R3a \"Measure Usage\" (usage_core.js), so history and suggestions agree.\n\nconst OK_STATUSES = ['Approved', 'Auto Approved', 'Exported'];\nconst GOODS_TYPES = ['Delivery Note', 'Tax Invoice', 'Tax Invoice Receipt'];\nconst LOOKBACK_DAYS = 21; // rewrite pairs whose later count is in the last 21 days (late approvals update them)\n\nconst KG = ['קג', 'ק ג', 'קילו', 'קילוגרם', 'kg'];\nconst UNIT = ['יח', 'יחידה', 'יחידות'];\nfunction norm(s) { return String(s || '').replace(/[֑-ׇ]/g, '').replace(/[\"'״׳.,:;\\-–_()/\\\\]/g, ' ').replace(/\\s+/g, ' ').trim().toLowerCase(); }\nfunction sameUnit(a, b) {\n  const x = norm(a), y = norm(b);\n  if (!x || !y) return false;\n  if (x === y) return true;\n  if (KG.includes(x) && KG.includes(y)) return true;\n  if (UNIT.includes(x) && UNIT.includes(y)) return true;\n  return false;\n}\nconst sel = v => (v && typeof v === 'object' && !Array.isArray(v)) ? v.name : (v || '');\nconst num = v => (v === null || v === undefined || v === '' || !isFinite(Number(v))) ? null : Number(v);\nconst day = s => { const m = String(s || '').match(/^(\\d{4})-(\\d{2})-(\\d{2})/); return m ? Date.UTC(+m[1], +m[2] - 1, +m[3]) / 86400000 : null; };\nconst iso = d => new Date(d * 86400000).toISOString().slice(0, 10);\nconst dm = d => { const s = iso(d); return s.slice(8, 10) + '/' + s.slice(5, 7); };\nconst r2 = n => Math.round(n * 100) / 100;\n\nfunction toCountUnits(qty, unit, item) {\n  if (qty == null) return null;\n  if (item.packName && sameUnit(unit, item.packName)) return qty * item.packSize;\n  if (item.countUnit && sameUnit(unit, item.countUnit)) return qty;\n  if (!norm(unit) && item.packSize === 1) return qty;\n  return null;\n}\n\n// Same rule as R3a: per order (or supplier+date) use delivery notes if any, so a delivery is not counted twice.\nfunction receivingDocs(invoiceRecs) {\n  const docs = invoiceRecs.map(r => ({\n    id: r.id, type: sel(r.fields['Doc Type']), status: sel(r.fields.Status), date: day(r.fields['Doc Date']),\n    order: (r.fields.Order || [])[0] || '', supplier: (r.fields.Supplier || [])[0] || '',\n  })).filter(d => OK_STATUSES.includes(d.status) && GOODS_TYPES.includes(d.type) && d.date != null && d.supplier);\n  const groups = {};\n  for (const d of docs) { const k = d.order || (d.supplier + '|' + d.date); (groups[k] = groups[k] || []).push(d); }\n  const keep = new Map();\n  for (const g of Object.values(groups)) {\n    const notes = g.filter(d => d.type === 'Delivery Note');\n    for (const d of (notes.length ? notes : g)) keep.set(d.id, d);\n  }\n  return keep;\n}\n\n// Effective impact of a Holidays record: the Impact formula (Override > Default), with the same fallback as the formula.\nfunction recordImpact(f) {\n  const v = sel(f.Impact) || sel(f['Impact Override']) || sel(f['Default Impact']);\n  if (['Closed', 'High', 'Normal'].includes(v)) return v;\n  return sel(f.Source) === 'Manual' ? 'High' : 'Normal';\n}\n\n// holidayRecs: Directory > Holidays records. Only Impact = High / Closed count.\n// Returns Map(dayNumber -> { names: [Hebrew names], closed: bool }).\nfunction holidayIndex(holidayRecs) {\n  const idx = new Map();\n  for (const h of holidayRecs || []) {\n    const f = h.fields || {};\n    const d = day(f.Date);\n    const impact = recordImpact(f);\n    if (d == null || impact === 'Normal') continue;\n    const name = (f.Hebrew || f.Title || '').trim();\n    if (!idx.has(d)) idx.set(d, { names: [], closed: false });\n    const e = idx.get(d);\n    if (name && !e.names.includes(name)) e.names.push(name);\n    if (impact === 'Closed') e.closed = true;\n  }\n  return idx;\n}\n\n/**\n * One Usage History row per pair of consecutive counts of an active item.\n * Interval convention: service days are From .. To-1 (a count is a snapshot before that day's service).\n * Returns { writes, stats }. writes = rows for upsert by Key, including Quality=Superseded for old rows\n * in the lookback window that no longer match a current pair (a count was added, moved or deleted).\n */\nfunction buildHistory(itemRecs, countRecs, invoiceRecs, lineRecs, historyRecs, holidayRecs, todayIso, opts = {}) {\n  const lookback = opts.lookbackDays || LOOKBACK_DAYS;\n  const today = day(todayIso);\n  const since = today - lookback;\n  const hol = holidayIndex(holidayRecs);\n\n  const items = {};\n  for (const r of itemRecs) {\n    const f = r.fields || {};\n    if (!f.Item || f.Active === false) continue;\n    items[r.id] = { id: r.id, name: f.Item, current: num(f['Daily Usage']), packSize: num(f['Pack Size']) || 1,\n      packName: String(f['Pack Name'] || ''), countUnit: sel(f['Count Unit']) };\n  }\n\n  const docs = receivingDocs(invoiceRecs);\n  const received = {};    // itemId -> [{date, qty}]\n  const unconverted = {}; // itemId -> [date]\n  for (const l of lineRecs) {\n    const doc = docs.get((l.fields.Invoice || [])[0]);\n    const it = items[(l.fields.Item || [])[0]];\n    if (!doc || !it) continue;\n    const q = toCountUnits(num(l.fields['Received Qty']) ?? num(l.fields.Qty), l.fields.Unit, it); // R2d: what was received, else what was written\n    if (q == null) { (unconverted[it.id] = unconverted[it.id] || []).push(doc.date); continue; }\n    (received[it.id] = received[it.id] || []).push({ date: doc.date, qty: q });\n  }\n\n  const counts = {};\n  for (const c of countRecs) {\n    const id = (c.fields.Item || [])[0]; const d = day(c.fields.Date); const q = num(c.fields.Qty);\n    if (!items[id] || d == null || q == null || d > today) continue;\n    (counts[id] = counts[id] || {})[d] = q; // one per day, last record wins (same as R3a)\n  }\n\n  const existing = new Map((historyRecs || []).filter(h => h.fields && h.fields.Key).map(h => [h.fields.Key, h.fields]));\n  const SAME = ['Interval', 'From', 'To', 'Days', 'Open Qty', 'Received', 'Close Qty', 'Used', 'Unit', 'Planned Daily Usage', 'Holiday Days', 'Closed Days', 'Quality', 'Note'];\n  const blank = v => v === undefined || v === null || v === '';\n  const unchanged = (row, old) => old && SAME.every(k => {\n    const a = row[k], b = k === 'Quality' ? sel(old[k]) : old[k];\n    if (blank(a) && blank(b)) return true;\n    if (typeof a === 'number' || typeof b === 'number') return num(a) === num(b);\n    return String(a) === String(b).slice(0, 10) || String(a) === String(b);\n  });\n\n  const writes = [];\n  const currentKeys = new Set();\n  const stats = { pairs: 0, ok: 0, negative: 0, partial: 0, superseded: 0, unchanged: 0 };\n  for (const it of Object.values(items)) {\n    const series = Object.entries(counts[it.id] || {}).map(([d, q]) => ({ date: +d, qty: q })).sort((a, b) => a.date - b.date);\n    for (let i = 1; i < series.length; i++) {\n      const a = series[i - 1], b = series[i];\n      if (b.date <= since) continue;\n      const inPair = x => x.date > a.date && x.date <= b.date; // same window as R3a\n      const rec = (received[it.id] || []).filter(inPair).reduce((s, x) => s + x.qty, 0);\n      const missed = (unconverted[it.id] || []).filter(d => d > a.date && d <= b.date).length;\n      const used = a.qty + rec - b.qty;\n      const holNames = [];\n      let holDays = 0, closedDays = 0;\n      for (let d = a.date; d < b.date; d++) {\n        const e = hol.get(d);\n        if (!e) continue;\n        holDays++;\n        if (e.closed) closedDays++;\n        holNames.push(dm(d) + ' ' + e.names.join(' / ') + (e.closed ? ' (סגור)' : ''));\n      }\n      const quality = used < 0 ? 'Negative' : (missed ? 'Partial' : 'OK');\n      const notes = [];\n      if (used < 0) notes.push('פער שלילי: כנראה חסרה תעודת משלוח או ספירה שגויה');\n      if (missed) notes.push(missed + ' שורות במסמכים ביחידה לא מוכרת, לא נספרו');\n      if (holNames.length) notes.push('חגים: ' + holNames.join(', '));\n      const key = it.id + '|' + iso(a.date) + '|' + iso(b.date);\n      currentKeys.add(key);\n      const row = {\n        Key: key, Interval: it.name + ' ' + dm(a.date) + '–' + dm(b.date), Item: [it.id],\n        From: iso(a.date), To: iso(b.date), Days: b.date - a.date,\n        'Open Qty': r2(a.qty), Received: r2(rec), 'Close Qty': r2(b.qty), Used: r2(used),\n        Unit: it.countUnit, 'Planned Daily Usage': it.current, 'Holiday Days': holDays, 'Closed Days': closedDays,\n        Quality: quality, Note: notes.join('\\n'), 'Run Date': todayIso,\n      };\n      stats.pairs++; stats[quality === 'OK' ? 'ok' : quality.toLowerCase()]++;\n      // Daily run: write only new or changed rows (Run Date = last run that changed the row).\n      if (unchanged(row, existing.get(key))) { stats.unchanged++; continue; }\n      writes.push(row);\n    }\n  }\n\n  // Old rows inside the window that no longer correspond to a pair -> Superseded (never deleted).\n  for (const h of historyRecs || []) {\n    const f = h.fields || {};\n    const to = day(f.To);\n    if (!f.Key || to == null || to <= since || sel(f.Quality) === 'Superseded') continue;\n    if (!items[(f.Item || [])[0]]) continue; // inactive item: leave its history alone\n    if (!currentKeys.has(f.Key)) { writes.push({ Key: f.Key, Quality: 'Superseded', 'Run Date': todayIso }); stats.superseded++; }\n  }\n  return { writes, stats };\n}\n\n/**\n * Hebcal items (cfg=json, i=on, WITHOUT lg=he so titles stay English) -> rows for Directory > Holidays.\n * Upsert by Key = date|title. Manual rows have other keys and are never touched.\n */\nfunction holidayType(item) {\n  const t = String(item.title || '');\n  const sub = String(item.subcat || '');\n  if (item.yomtov) return 'Yom Tov';\n  if (/^Erev /.test(t)) return 'Erev';\n  if (/CH['’]{2}M|Hoshana Raba/.test(t)) return 'Chol HaMoed'; // Hebcal writes CH’’M (U+2019)\n  if (sub === 'modern') return 'Modern';\n  if (sub === 'fast') return 'Fast';\n  if (sub === 'minor' || sub === 'major') return 'Minor';\n  return 'Other';\n}\n// Default kitchen impact. Shared by all restaurants; a restaurant-specific closure is learned from its history.\n// Hebcal titles use ’ (U+2019) for apostrophes, so both ' and ’ are accepted.\nconst HIGH_TITLES = /^(Yom HaAtzma['’]ut|Yom HaZikaron|Yom HaShoah|Tish['’]a B['’]Av|Purim|Lag BaOmer)$/;\nfunction holidayImpact(item) {\n  const t = String(item.title || '');\n  if (t === 'Yom Kippur') return 'Closed';\n  const type = holidayType(item);\n  if (['Yom Tov', 'Erev', 'Chol HaMoed'].includes(type)) return 'High';\n  if (HIGH_TITLES.test(t) || /^Chanukah/.test(t)) return 'High';\n  return 'Normal';\n}\nfunction holidayRows(hebcalItems) {\n  const out = new Map();\n  for (const it of hebcalItems || []) {\n    if (!it || it.category !== 'holiday') continue;\n    const date = String(it.date || '').slice(0, 10);\n    if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(date) || !it.title) continue;\n    const key = date + '|' + it.title;\n    const hebrew = String(it.hebrew || it.title).trim();\n    out.set(key, { Key: key, Holiday: date + ' ' + hebrew, Date: date, Hebrew: hebrew, Title: it.title,\n      Type: holidayType(it), 'Default Impact': holidayImpact(it), Source: 'Hebcal' });\n  }\n  return [...out.values()].sort((a, b) => a.Key < b.Key ? -1 : 1);\n}\n\nconst all = n => $(n).all().map(i => i.json).filter(r => r && r.id);\nconst rest = $('Loop Restaurants').first().json.fields || {};\nconst today = $now.setZone('Asia/Jerusalem').toISODate();\nconst { writes, stats } = buildHistory(all('Get Items'), all('Get Counts'), all('Get Invoices'), all('Get Lines'),\n  all('Get History'), all('Get Holidays'), today);\nreturn [{ json: { restaurant: rest.Code, count: writes.length, writes, stats } }];\n"
+      }
+    },
+    {
+      "id": "f8d97637-41b4-4509-8caa-4e5e302a73d5",
+      "name": "Any Rows?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2240,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.count }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "468a7197-8a82-4761-9dab-5cf78c2a53ce",
+      "name": "Rows To Write",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1.1,
+      "position": [
+        2464,
+        -80
+      ],
+      "parameters": {
+        "fieldToSplitOut": "writes",
+        "options": {}
+      }
+    },
+    {
+      "id": "87540e6c-254c-41db-b406-24d8d59c71fa",
+      "name": "Upsert History",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        2688,
+        -80
+      ],
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "resource": "record",
+        "operation": "upsert",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Loop Restaurants').first().json.fields?.['Base ID'] || 'none' }}"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ 'Usage History' }}"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "matchingColumns": [
+            "Key"
+          ],
+          "value": {},
+          "schema": [
+            {
+              "id": "Key",
+              "displayName": "Key",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Interval",
+              "displayName": "Interval",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Item",
+              "displayName": "Item",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "array",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "From",
+              "displayName": "From",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "To",
+              "displayName": "To",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Days",
+              "displayName": "Days",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Open Qty",
+              "displayName": "Open Qty",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Received",
+              "displayName": "Received",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Close Qty",
+              "displayName": "Close Qty",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Used",
+              "displayName": "Used",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Unit",
+              "displayName": "Unit",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Planned Daily Usage",
+              "displayName": "Planned Daily Usage",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Holiday Days",
+              "displayName": "Holiday Days",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Closed Days",
+              "displayName": "Closed Days",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Quality",
+              "displayName": "Quality",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Note",
+              "displayName": "Note",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Run Date",
+              "displayName": "Run Date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ]
+        },
+        "options": {
+          "typecast": true
+        }
+      }
+    },
+    {
+      "id": "3a0afa44-a141-4bd5-b9e1-e85eb52cf1fb",
+      "name": "Loop Restaurants",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        672,
+        100
+      ],
+      "parameters": {
+        "batchSize": 1,
+        "options": {}
+      }
+    },
+    {
+      "id": "d42ae0d9-69da-4d08-9ff6-ab3555005d4f",
+      "name": "Run Now (test)",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        200
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "11243b13-9db9-4ae0-ab81-547e2c1a7a17",
+      "name": "Sticky Note 3adcfac8",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        864,
+        -96
+      ],
+      "parameters": {
+        "content": "## R5b – Usage History\nכל יום 05:50: לכל מסעדה פעילה, שורה ב-Usage History לכל זוג ספירות עוקבות (Used = פתיחה + התקבל − סגירה), עם ימי חג מ-Directory > Holidays.\nזוגות שנגמרים ב-21 הימים האחרונים נכתבים מחדש רק אם השתנו; שורה שכבר לא מתאימה לזוג → Superseded. לא משנה Items, הזמנות או R3a.",
+        "color": 4,
+        "width": 1280,
+        "height": 224
+      }
+    }
+  ],
+  "connections": {
+    "Daily 05:50": {
+      "main": [
+        [
+          {
+            "node": "Get Holidays",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Holidays": {
+      "main": [
+        [
+          {
+            "node": "Get Active Restaurants",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Active Restaurants": {
+      "main": [
+        [
+          {
+            "node": "Loop Restaurants",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Items": {
+      "main": [
+        [
+          {
+            "node": "Get Counts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Counts": {
+      "main": [
+        [
+          {
+            "node": "Get Invoices",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Invoices": {
+      "main": [
+        [
+          {
+            "node": "Get Lines",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Lines": {
+      "main": [
+        [
+          {
+            "node": "Get History",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get History": {
+      "main": [
+        [
+          {
+            "node": "Build History",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build History": {
+      "main": [
+        [
+          {
+            "node": "Any Rows?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Any Rows?": {
+      "main": [
+        [
+          {
+            "node": "Rows To Write",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Loop Restaurants",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Rows To Write": {
+      "main": [
+        [
+          {
+            "node": "Upsert History",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upsert History": {
+      "main": [
+        [
+          {
+            "node": "Loop Restaurants",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Loop Restaurants": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Get Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run Now (test)": {
+      "main": [
+        [
+          {
+            "node": "Get Holidays",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Jerusalem"
+  },
+  "pinData": {}
+}

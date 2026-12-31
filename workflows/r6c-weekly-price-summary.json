@@ -1,0 +1,463 @@
+{
+  "name": "R6c - Weekly Price Summary",
+  "nodes": [
+    {
+      "id": "6f6c768d-ca0e-4b84-8383-858519f13d45",
+      "name": "Sunday 07:20",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "weeks",
+              "weeksInterval": 1,
+              "triggerAtDay": [
+                0
+              ],
+              "triggerAtHour": 7,
+              "triggerAtMinute": 20
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "e718e29d-8e1f-49d1-a066-d35455934b58",
+      "name": "Get Active Restaurants",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        224,
+        100
+      ],
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "resource": "record",
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_DIRECTORY_BASE_ID"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "Restaurants"
+        },
+        "filterByFormula": "AND({Active}, {Base ID} != '', {Code} != '')",
+        "returnAll": true,
+        "options": {}
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "1f9370d4-770e-4631-a621-f097584de0ba",
+      "name": "Run Now (test)",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        200
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "0a177d73-6c38-488c-a9c6-13c4c1d311f8",
+      "name": "Get Settings",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        672,
+        0
+      ],
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "resource": "record",
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Loop Restaurants').first().json.fields['Base ID'] }}"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "Settings"
+        },
+        "limit": 1,
+        "returnAll": false,
+        "options": {}
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "6e5c15ce-08e2-429a-84de-68d39918a5c5",
+      "name": "Get Credits",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        896,
+        0
+      ],
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "resource": "record",
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Loop Restaurants').first().json.fields['Base ID'] }}"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ 'Credit Requests' }}"
+        },
+        "filterByFormula": "OR({Status} = 'Open', {Status} = 'Requested')",
+        "returnAll": true,
+        "options": {}
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "83814176-f42e-4fbd-9f19-ba6690f4abe1",
+      "name": "Get Price Log",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        1120,
+        0
+      ],
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "resource": "record",
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Loop Restaurants').first().json.fields['Base ID'] }}"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ 'Price Log' }}"
+        },
+        "filterByFormula": "=OR({Decision} = 'Pending', IS_AFTER({Doc Date}, '{{ $now.setZone('Asia/Jerusalem').minus({ days: 60 }).toISODate() }}'), IS_AFTER({Run At}, '{{ $now.setZone('Asia/Jerusalem').minus({ days: 8 }).toISODate() }}'))",
+        "returnAll": true,
+        "options": {}
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "cff86e82-6b04-452e-898e-f40789c5f728",
+      "name": "Get Items",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        1344,
+        0
+      ],
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "resource": "record",
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Loop Restaurants').first().json.fields['Base ID'] }}"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "Items"
+        },
+        "returnAll": true,
+        "options": {}
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "713e3dc0-20cc-4a00-99f6-676caa722c86",
+      "name": "Get Suppliers",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        1568,
+        0
+      ],
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "resource": "record",
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Loop Restaurants').first().json.fields['Base ID'] }}"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "Suppliers"
+        },
+        "returnAll": true,
+        "options": {}
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "b420b724-b808-4758-9700-ed1ad2fccfb2",
+      "name": "Weekly Summary",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1792,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "// R6c – weekly price summary for one restaurant. Logic from price_core.js (test_price.js) + glue (test_r6c.js).\n// R6 – Price control core logic (pure functions, no I/O).\n// Used by n8n Code nodes in R6a (Price Check) and R6c (Weekly Summary).\n// All prices are before VAT. \"Count unit\" = Items.Count Unit.\n\n\nconst DEFAULTS = {\n  tolerancePct: 3,          // Fixed item, no agreed price: alert above median by more than this\n  agreedTolerancePct: 0.5,  // Agreed price: rounding allowance before it counts as overcharge\n  fixedLookbackDays: 120,   // Fixed item: history window\n  fixedPoints: 3,           // Fixed item: median of the last N prices\n  rangeWindowDays: 42,      // Volatile item: window for the inferred range\n  rangeMinPoints: 4,        // Volatile item: points needed for an inferred range\n  rangeMarginPct: 5,        // Volatile item: margin above the inferred max before alerting\n  learningTolerancePct: 15, // Volatile item with too little history\n  volatileCvPct: 10,        // Suggest Volatile when price CV over 56 days is above this\n  volatileWindowDays: 56,\n  volatileMinPoints: 5,\n  monthDays: 30,\n};\n\nconst VOLATILE_CATEGORIES = ['ירקות ופירות', 'דגים'];\n\n// ---------- units ----------\n\nfunction norm(s) {\n  return String(s == null ? '' : s)\n    .replace(/[״“”\"]/g, '\"')\n    .replace(/[׳’‘']/g, \"'\")\n    .replace(/\\s+/g, ' ')\n    .trim();\n}\n\nconst BASE_UNITS = [\n  { re: /^(ק\"ג|קג|ק'ג|קילו|קילוגרם|kg)$/i, base: 'ק\"ג', mult: 1 },\n  { re: /^(גרם|גר'|גר|ג'|g)$/i, base: 'ק\"ג', mult: 0.001 },\n  { re: /^(ליטר|ל'|ל|lt|l)$/i, base: 'ליטר', mult: 1 },\n  { re: /^(מ\"ל|מל|ml)$/i, base: 'ליטר', mult: 0.001 },\n  { re: /^(יחידה|יחידות|יח'|יח|unit|pcs)$/i, base: 'יחידה', mult: 1 },\n];\n\nconst PACK_WORDS = {\n  'ארגז': 'ארגז', 'ארגזים': 'ארגז',\n  'קרטון': 'קרטון', 'קרטונים': 'קרטון', \"קרט'\": 'קרטון', 'קרט': 'קרטון',\n  'שק': 'שק', 'שקים': 'שק',\n  'חבילה': 'חבילה', 'חבילות': 'חבילה',\n  'מגש': 'מגש', 'מגשים': 'מגש',\n  'פח': 'פח', 'פחים': 'פח',\n  'בקבוק': 'בקבוק', 'בקבוקים': 'בקבוק',\n};\n\nfunction baseUnit(word) {\n  const w = norm(word);\n  for (const u of BASE_UNITS) if (u.re.test(w)) return { base: u.base, mult: u.mult };\n  return null;\n}\n\nfunction packWord(word) {\n  const w = norm(word);\n  return PACK_WORDS[w] || null;\n}\n\n// \"ק\"ג\" -> {base}; \"שק 10 ק\"ג\" -> {pack:'שק', size:10, base}; \"4X5 ליטר\" -> {size:20, base}; \"ארגז\" -> {pack}\nfunction parseUnit(text) {\n  const t = norm(text);\n  if (!t) return { empty: true };\n  const b = baseUnit(t);\n  if (b) return { base: b.base, size: b.mult };\n  const p = packWord(t);\n  if (p) return { pack: p };\n  // optional pack word, then \"AxB\" or \"N\", then base unit\n  const m = t.match(/^(?:(\\S+)\\s+)?(\\d+(?:\\.\\d+)?)\\s*(?:[xX×*]\\s*(\\d+(?:\\.\\d+)?))?\\s*(\\S+)$/);\n  if (m) {\n    const pw = m[1] ? packWord(m[1]) : null;\n    if (m[1] && !pw) return { unknown: t };\n    const bu = baseUnit(m[4]);\n    if (!bu) return { unknown: t };\n    const size = (m[3] ? Number(m[2]) * Number(m[3]) : Number(m[2])) * bu.mult;\n    return { pack: pw || null, size, base: bu.base };\n  }\n  return { unknown: t };\n}\n\n// How many count units are in ONE document unit. Returns {factor} or {factor:null, reason}.\nfunction unitFactor(unitText, item) {\n  const countUnit = norm(item.countUnit);\n  const countBase = baseUnit(countUnit);\n  const countIsPack = !countBase && !!packWord(countUnit);\n  const packName = packWord(item.packName) || norm(item.packName) || null;\n  const packSize = Number(item.packSize) > 0 ? Number(item.packSize) : null;\n  const u = parseUnit(unitText);\n\n  if (u.empty) {\n    if (!packSize || packSize === 1) return { factor: 1, note: 'בלי יחידה במסמך, הונח ' + countUnit };\n    return { factor: null, reason: 'אין יחידה במסמך, ולא ברור אם המחיר ל' + countUnit + ' או ל' + (item.packName || 'אריזה') };\n  }\n  if (u.unknown) return { factor: null, reason: 'יחידה לא מוכרת: ' + u.unknown };\n\n  // base unit in the document (kg, gram, liter, unit), possibly with an embedded size\n  if (u.base && !u.pack) {\n    if (countBase && countBase.base === u.base) return { factor: u.size / countBase.mult };\n    return { factor: null, reason: 'יחידה ' + norm(unitText) + ' לא מתאימה ליחידת הספירה ' + countUnit };\n  }\n  // pack with embedded size, e.g. \"שק 10 ק\"ג\"\n  if (u.pack && u.size) {\n    if (countBase && countBase.base === u.base) return { factor: u.size / countBase.mult };\n    if (countIsPack && packWord(countUnit) === u.pack) return { factor: 1 };\n    return { factor: null, reason: 'אריזה ' + norm(unitText) + ' לא מתאימה ליחידת הספירה ' + countUnit };\n  }\n  // pack word only, e.g. \"ארגז\"\n  if (u.pack) {\n    if (countIsPack && packWord(countUnit) === u.pack) return { factor: 1 };\n    if (packName && packWord(packName) === u.pack && packSize) return { factor: packSize };\n    return { factor: null, reason: 'המחיר ל' + u.pack + ' בלי גודל אריזה ידוע (Pack Size)' };\n  }\n  return { factor: null, reason: 'יחידה לא מוכרת: ' + norm(unitText) };\n}\n\n// ---------- price of a line ----------\n\nfunction round(n, d) {\n  const f = Math.pow(10, d == null ? 2 : d);\n  return Math.round(n * f) / f;\n}\n\n// Effective price per document unit, after discount. null when the line has no price.\nfunction effectivePrice(line) {\n  const qty = Number(line.qty);\n  const total = Number(line.lineTotal);\n  if (qty > 0 && total > 0) return total / qty;\n  const up = Number(line.unitPrice);\n  if (!(up > 0)) return null;\n  const disc = Number(line.discountPct) || 0; // fraction, 0.1 = 10%\n  return up * (1 - (disc > 1 ? disc / 100 : disc));\n}\n\n// ---------- reference price ----------\n\nfunction daysBetween(a, b) {\n  return Math.round((new Date(b) - new Date(a)) / 86400000);\n}\n\nfunction median(arr) {\n  const s = arr.slice().sort((x, y) => x - y);\n  const n = s.length;\n  if (!n) return null;\n  return n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2;\n}\n\nfunction priceMode(item) {\n  if (item.priceMode === 'Fixed' || item.priceMode === 'Volatile') return item.priceMode;\n  return VOLATILE_CATEGORIES.includes(item.supplierCategory) ? 'Volatile' : 'Fixed';\n}\n\n// History rows usable as a baseline: priced, before this document, not disputed, not waiting for a decision.\nfunction usableHistory(history, docDate, excludeKey) {\n  return (history || []).filter(h =>\n    h.key !== excludeKey &&\n    h.price > 0 &&\n    h.date && h.date <= docDate &&\n    !['Unconverted', 'No Price', 'Duplicate'].includes(h.status) &&\n    !['Pending', 'Disputed'].includes(h.decision)\n  ).sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0)); // newest first\n}\n\n// Returns the reference the paid price is compared to.\nfunction referencePrice(item, history, docDate, opts, excludeKey) {\n  const o = Object.assign({}, DEFAULTS, opts || {});\n  // 1. agreed price, valid on the document date\n  if (Number(item.agreedPrice) > 0 &&\n      (!item.agreedSince || item.agreedSince <= docDate) &&\n      (!item.agreedUntil || item.agreedUntil >= docDate)) {\n    const f = unitFactor(item.agreedUnit || item.countUnit, item);\n    if (f.factor) return { type: 'Agreed', ref: item.agreedPrice / f.factor };\n    return { type: 'None', note: 'המחיר המוסכם ביחידה שלא מומרת: ' + f.reason };\n  }\n  const expiredNote = Number(item.agreedPrice) > 0 ? 'המחיר המוסכם לא בתוקף בתאריך המסמך. ' : '';\n  // 2. manual range (volatile items)\n  if (Number(item.rangeMax) > 0) {\n    return { type: 'Range Manual', min: Number(item.rangeMin) || 0, max: Number(item.rangeMax), note: expiredNote || undefined };\n  }\n  const hist = usableHistory(history, docDate, excludeKey);\n  const mode = priceMode(item);\n  if (mode === 'Volatile') {\n    const win = hist.filter(h => daysBetween(h.date, docDate) <= o.rangeWindowDays);\n    if (win.length >= o.rangeMinPoints) {\n      const prices = win.map(h => h.price);\n      return { type: 'Range Inferred', min: Math.min.apply(null, prices), max: Math.max.apply(null, prices), points: win.length, note: expiredNote || undefined };\n    }\n    const learn = (win.length ? win : hist.filter(h => daysBetween(h.date, docDate) <= o.fixedLookbackDays)).slice(0, o.fixedPoints);\n    if (learn.length) return { type: 'Learning', ref: median(learn.map(h => h.price)), points: learn.length, note: expiredNote || undefined };\n    return { type: 'None', note: expiredNote || undefined };\n  }\n  const recent = hist.filter(h => daysBetween(h.date, docDate) <= o.fixedLookbackDays).slice(0, o.fixedPoints);\n  if (recent.length) return { type: 'Median', ref: median(recent.map(h => h.price)), points: recent.length, note: expiredNote || undefined };\n  return { type: 'None', note: expiredNote || undefined };\n}\n\n// ---------- evaluate one line ----------\n\n// line: {key, qty, unit, unitPrice, discountPct, lineTotal}\n// doc:  {date, type}\n// item: {id, name, countUnit, packName, packSize, priceMode, supplierCategory, agreedPrice, agreedUnit,\n//        agreedSince, agreedUntil, rangeMin, rangeMax, dailyUsage}\n// history: [{key, date, price (per count unit), status, decision}]\nfunction evaluateLine(line, doc, item, history, opts) {\n  const o = Object.assign({}, DEFAULTS, opts || {});\n  const out = { key: line.key, docDate: doc.date, unitRead: norm(line.unit) };\n  const eff = effectivePrice(line);\n  if (eff == null) return Object.assign(out, { status: 'No Price', decision: 'Auto', note: 'אין מחיר בשורה' });\n\n  const f = unitFactor(line.unit, item);\n  if (!f.factor) return Object.assign(out, { status: 'Unconverted', decision: 'Auto', note: f.reason });\n  out.factor = f.factor;\n  out.qty = round(Number(line.qty) * f.factor, 3);\n  out.paid = round(eff / f.factor, 4);\n  const notes = [];\n  if (f.note) notes.push(f.note);\n\n  const r = referencePrice(item, history, doc.date, o, line.key);\n  out.refType = r.type;\n  if (r.note) notes.push(r.note);\n  const usage = Number(item.dailyUsage) > 0 ? Number(item.dailyUsage) : 0;\n  const impact = d => (usage ? round(d * usage * o.monthDays, 0) : null);\n  const unitLabel = '₪/' + norm(item.countUnit);\n\n  if (r.type === 'Agreed') {\n    out.ref = round(r.ref, 4);\n    out.diffPct = round((out.paid - r.ref) / r.ref * 100, 1);\n    if (out.paid > r.ref * (1 + o.agreedTolerancePct / 100)) {\n      out.status = 'Above Agreed';\n      out.decision = 'Disputed';\n      out.credit = round((out.paid - r.ref) * out.qty, 2);\n      out.monthlyImpact = impact(out.paid - r.ref);\n      notes.push('שולם ' + fmt(out.paid) + ' ' + unitLabel + ', מוסכם ' + fmt(r.ref) + '. זיכוי לבקש: ' + fmt(out.credit) + ' ₪');\n    } else if (out.paid < r.ref * (1 - o.agreedTolerancePct / 100)) {\n      out.status = 'Below Agreed';\n      out.decision = 'Auto';\n      notes.push('נמוך מהמחיר המוסכם (' + fmt(r.ref) + ')');\n    } else {\n      out.status = 'OK';\n      out.decision = 'Auto';\n    }\n  } else if (r.type === 'Range Manual' || r.type === 'Range Inferred') {\n    const margin = r.type === 'Range Inferred' ? o.rangeMarginPct / 100 : 0;\n    out.rangeMin = round(r.min, 4);\n    out.rangeMax = round(r.max, 4);\n    out.ref = out.rangeMax;\n    const top = r.max * (1 + margin);\n    out.diffPct = round((out.paid - r.max) / r.max * 100, 1);\n    const rangeText = fmt(r.min) + '–' + fmt(r.max) + ' ' + unitLabel + (r.type === 'Range Inferred' ? ' (' + r.points + ' מחירים ב-' + o.rangeWindowDays + ' יום)' : ' (טווח מוסכם)');\n    if (out.paid > top) {\n      out.status = 'Above Range';\n      out.decision = 'Pending';\n      out.monthlyImpact = impact(out.paid - r.max);\n      notes.push('מעל הטווח ' + rangeText);\n    } else if (out.paid < r.min * (1 - margin)) {\n      out.status = 'Below Range';\n      out.decision = 'Auto';\n      notes.push('מתחת לטווח ' + rangeText);\n    } else {\n      out.status = 'OK';\n      out.decision = 'Auto';\n    }\n  } else if (r.type === 'Median' || r.type === 'Learning') {\n    const tol = (r.type === 'Learning' ? o.learningTolerancePct : o.tolerancePct) / 100;\n    out.ref = round(r.ref, 4);\n    out.diffPct = round((out.paid - r.ref) / r.ref * 100, 1);\n    const basis = r.type === 'Median' ? 'חציון ' + r.points + ' המחירים האחרונים' : 'עדיין לומד טווח (' + r.points + ' מחירים)';\n    if (out.paid > r.ref * (1 + tol)) {\n      out.status = 'Increase';\n      out.decision = 'Pending';\n      out.monthlyImpact = impact(out.paid - r.ref);\n      notes.push('עלייה של ' + out.diffPct + '% מול ' + fmt(r.ref) + ' ' + unitLabel + ' (' + basis + ')');\n    } else if (out.paid < r.ref * (1 - tol)) {\n      out.status = 'Decrease';\n      out.decision = 'Auto';\n      notes.push('ירידה של ' + Math.abs(out.diffPct) + '% מול ' + fmt(r.ref) + ' ' + unitLabel);\n    } else {\n      out.status = 'OK';\n      out.decision = 'Auto';\n    }\n  } else {\n    out.status = 'New';\n    out.decision = 'Auto';\n    notes.push('מחיר ראשון לפריט');\n  }\n  out.note = notes.join('. ');\n  return out;\n}\n\nfunction fmt(n) {\n  return (Math.round(n * 100) / 100).toString();\n}\n\n// ---------- duplicates between documents of the same delivery ----------\n\nconst DOC_PRIORITY = { 'Tax Invoice': 3, 'Tax Invoice Receipt': 3, 'Delivery Note': 2 };\n\n// One price per delivery and item. Key = supplierId|orderId|itemId when the document is matched to an order,\n// otherwise the line id. The tax invoice wins over the delivery note.\nfunction priceKey(supplierId, orderId, itemId, lineId) {\n  return orderId ? supplierId + '|' + orderId + '|' + itemId : 'line|' + lineId;\n}\n\n// existing: the Price Log row already written under this key (or null). Returns 'write' | 'skip'.\nfunction shouldWrite(existing, docType, lineId) {\n  if (!existing) return 'write';\n  if (existing.lineId === lineId) return 'write'; // same line, re-run\n  const a = DOC_PRIORITY[existing.docType] || 1;\n  const b = DOC_PRIORITY[docType] || 1;\n  return b >= a ? 'write' : 'skip';\n}\n\n// ---------- mode suggestion ----------\n\nfunction suggestMode(item, history, today, opts) {\n  const o = Object.assign({}, DEFAULTS, opts || {});\n  // Only items whose mode was never set by a person (empty Price Mode, default Fixed by category).\n  if (item.priceMode || priceMode(item) === 'Volatile') return null;\n  const win = usableHistory(history, today).filter(h => daysBetween(h.date, today) <= o.volatileWindowDays);\n  if (win.length < o.volatileMinPoints) return null;\n  const p = win.map(h => h.price);\n  const mean = p.reduce((s, x) => s + x, 0) / p.length;\n  const sd = Math.sqrt(p.reduce((s, x) => s + (x - mean) * (x - mean), 0) / p.length);\n  const cv = sd / mean * 100;\n  if (cv > o.volatileCvPct) return { suggest: 'Volatile', cvPct: round(cv, 1), points: p.length };\n  return null;\n}\n\n// ---------- supplier message for open credits ----------\n\nfunction creditMessage(businessName, supplierName, credits) {\n  const lines = credits.map(c =>\n    '• ' + c.itemName + ', ' + (c.docLabel || '') + ': ' + fmt(c.qty) + ' ' + c.unit +\n    ', חויב ' + fmt(c.paid) + ' במקום ' + fmt(c.expected) + ' = ' + fmt(c.amount) + ' ₪');\n  const total = credits.reduce((s, c) => s + c.amount, 0);\n  return 'שלום ' + supplierName + ',\\n' +\n    'במסמכים האחרונים חויבנו מעל המחיר שסוכם:\\n' + lines.join('\\n') +\n    '\\nסה\"כ לזיכוי: ' + fmt(round(total, 2)) + ' ₪ (לפני מע\"מ).\\n' +\n    'נשמח לתעודת זיכוי. תודה, ' + businessName;\n}\n\n// R6c glue: weekly price summary for one restaurant (Telegram HTML). Pasted into the Code node after price_core.\nconst sn = v => (v && typeof v === 'object' && !Array.isArray(v)) ? v.name : (v || '');\nconst fst = v => (Array.isArray(v) ? v[0] : v) || '';\nconst nn = v => (v === null || v === undefined || v === '' || !isFinite(Number(v))) ? null : Number(v);\nconst eh = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\nconst ten = s => String(s || '').slice(0, 10);\nconst money2 = n => '₪' + (Math.round(n * 100) / 100).toLocaleString('en-US', { maximumFractionDigits: 2 });\nconst UP = ['Increase', 'Above Range', 'Above Agreed'];\nconst UP_HE = { Increase: 'עלייה', 'Above Range': 'מעל הטווח', 'Above Agreed': 'מעל המוסכם' };\n\n/**\n * logRecs: Price Log rows (60 days by Doc Date, plus everything checked this week, plus all Pending).\n * Returns { text, empty, counts }.\n */\nfunction weeklySummary(restaurantName, todayIso, logRecs, creditRecs, itemRecs, supplierRecs, pageLink) {\n  const weekStart = new Date(Date.parse(todayIso + 'T00:00:00Z') - 7 * 86400000).toISOString().slice(0, 10);\n  const sup = {}; for (const s of supplierRecs) sup[s.id] = s.fields || {};\n  const items = {};\n  for (const r of itemRecs) {\n    const f = r.fields || {};\n    const s = sup[fst(f.Supplier)];\n    items[r.id] = { id: r.id, name: f.Item || '', unit: sn(f['Count Unit']), active: f.Active === true, priceMode: sn(f['Price Mode']),\n      supplierCategory: s ? sn(s.Category) : '' };\n  }\n  const rows = logRecs.map(r => ({ id: r.id, key: r.fields.Key, itemId: fst(r.fields.Item), date: ten(r.fields['Doc Date']), runAt: ten(r.fields['Run At']),\n    price: nn(r.fields.Paid), status: sn(r.fields.Status), decision: sn(r.fields.Decision), monthly: nn(r.fields['Monthly Impact']),\n    diffPct: nn(r.fields['Diff %']), unitRead: r.fields['Unit Read'] || '', note: r.fields.Note || '' }));\n  const thisWeek = r => r.runAt && r.runAt >= weekStart;\n\n  // 1. open credits by supplier\n  const bySup = {};\n  for (const c of creditRecs) {\n    const st = sn(c.fields.Status);\n    if (st !== 'Open' && st !== 'Requested') continue;\n    const sid = fst(c.fields.Supplier);\n    const g = bySup[sid] = bySup[sid] || { name: (sup[sid] || {}).Supplier || 'ספק', open: 0, requested: 0, n: 0 };\n    const a = nn(c.fields.Amount) || 0;\n    if (st === 'Open') g.open += a; else g.requested += a;\n    g.n++;\n  }\n  const creditGroups = Object.values(bySup).sort((a, b) => (b.open + b.requested) - (a.open + a.requested));\n  const creditTotal = creditGroups.reduce((s, g) => s + g.open + g.requested, 0);\n\n  // 2. items waiting for a decision\n  const pendingItems = new Set(rows.filter(r => r.decision === 'Pending').map(r => r.itemId));\n\n  // 3. biggest increases this week (one per item, by ₪ per month)\n  const ups = {};\n  for (const r of rows.filter(r => thisWeek(r) && UP.includes(r.status))) {\n    if (!ups[r.itemId] || (r.monthly || 0) > (ups[r.itemId].monthly || 0)) ups[r.itemId] = r;\n  }\n  const top = Object.values(ups).sort((a, b) => (b.monthly || 0) - (a.monthly || 0)).slice(0, 5);\n\n  // 4. unconverted lines this week\n  const unconv = rows.filter(r => thisWeek(r) && r.status === 'Unconverted');\n\n  // 5. Volatile suggestions (the switch itself is manual)\n  const sugg = [];\n  for (const it of Object.values(items)) {\n    if (!it.active) continue;\n    const s = suggestMode(it, rows.filter(r => r.itemId === it.id), todayIso);\n    if (s) sugg.push({ name: it.name, cv: s.cvPct, points: s.points });\n  }\n\n  const empty = !creditGroups.length && !pendingItems.size && !top.length && !unconv.length && !sugg.length;\n  const head = '<b>מחירים – סיכום שבועי</b>\\n' + eh(restaurantName);\n  const link = pageLink ? '\\n\\n<a href=\"' + eh(pageLink) + '\">לדף המחירים</a>' : '';\n  if (empty) return { empty: true, text: head + '\\n\\nאין חריגות מחיר השבוע.' + link, counts: {} };\n\n  const parts = [head];\n  if (creditGroups.length) {\n    parts.push('<b>זיכויים פתוחים: ' + money2(creditTotal) + '</b>\\n' + creditGroups.map(g =>\n      '• ' + eh(g.name) + ': ' + money2(g.open + g.requested) + (g.requested && g.open ? ' (' + money2(g.requested) + ' כבר נשלח)' : g.requested ? ' (נשלח, מחכה לזיכוי)' : ' (עוד לא נשלח)')).join('\\n'));\n  }\n  if (pendingItems.size) parts.push('<b>מחכים להחלטה:</b> ' + pendingItems.size + ' פריטים');\n  if (top.length) {\n    parts.push('<b>העליות הגדולות השבוע</b>\\n' + top.map(r => {\n      const it = items[r.itemId] || { name: '?', unit: '' };\n      return '• ' + eh(it.name) + ': ' + money2(r.price) + ' ל' + eh(it.unit) + ' (' + (UP_HE[r.status] || r.status) + (r.diffPct != null ? ', ' + (r.diffPct > 0 ? '+' : '') + r.diffPct + '%' : '') + ')' +\n        (r.monthly ? ', ' + money2(r.monthly) + ' לחודש' : '');\n    }).join('\\n'));\n  }\n  if (unconv.length) {\n    parts.push('<b>שורות שלא הומרו (' + unconv.length + ')</b> – לתקן Pack Size או יחידה ב-Items\\n' + unconv.slice(0, 8).map(r =>\n      '• ' + eh((items[r.itemId] || {}).name || '?') + ': \"' + eh(r.unitRead) + '\" – ' + eh(r.note)).join('\\n') + (unconv.length > 8 ? '\\nועוד ' + (unconv.length - 8) + '…' : ''));\n  }\n  if (sugg.length) {\n    parts.push('<b>הצעה לסמן כמחיר משתנה (Volatile)</b>\\n' + sugg.map(s => '• ' + eh(s.name) + ' (סטייה ' + s.cv + '% ב-' + s.points + ' מחירים)').join('\\n') +\n      '\\nהמעבר ידני: בדף, לשונית מחירים, סוג מחיר.');\n  }\n  return { empty: false, text: parts.join('\\n\\n') + link,\n    counts: { credits: creditGroups.length, creditTotal: Math.round(creditTotal * 100) / 100, pending: pendingItems.size, increases: top.length, unconverted: unconv.length, suggestions: sugg.length } };\n}\n\n// R6b page. A webhook with a path parameter is served under its webhookId (node \"Price Page\" in R6b).\nconst PAGE_PATH = '/webhook/YOUR_PRICE_PAGE_WEBHOOK_ID/pilot-prices/';\nconst rest = $('Loop Restaurants').first().json.fields || {};\nconst all = n => $(n).all().map(i => i.json).filter(r => r && r.id);\nconst settings = $('Get Settings').first().json.fields || {};\nconst today = $now.setZone('Asia/Jerusalem').toISODate();\nconst base = String(settings['n8n Base URL'] || '').replace(/\\/+$/, '');\nconst link = base && settings['Price Token'] ? base + PAGE_PATH + encodeURIComponent(rest.Code || '') + '?t=' + settings['Price Token'] : '';\nconst o = weeklySummary(settings['Business Name'] || rest.Name || rest.Code || '', today, all('Get Price Log'), all('Get Credits'), all('Get Items'), all('Get Suppliers'), link);\nreturn [{ json: Object.assign({ restaurant: rest.Code, chatId: String(settings['Alert Chat ID'] || '') }, o) }];\n"
+      }
+    },
+    {
+      "id": "a7082395-200c-45ca-946f-bc19e20f3a4b",
+      "name": "Has Chat?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2016,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "leftValue": "={{ !!$json.chatId && !!$json.text }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "f0946d68-be6a-4d73-b5eb-a4706bb8eb40",
+      "name": "Send Summary",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        2240,
+        -80
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "sendMessage",
+        "chatId": "={{ $json.chatId }}",
+        "text": "={{ $json.text }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "disable_web_page_preview": true,
+          "parse_mode": "HTML"
+        }
+      }
+    },
+    {
+      "id": "3c93a518-e697-48a4-ab2f-0e3f7da6c810",
+      "name": "Loop Restaurants",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        448,
+        100
+      ],
+      "parameters": {
+        "batchSize": 1,
+        "options": {}
+      }
+    },
+    {
+      "id": "1ffd18e4-8743-4739-9669-482a73baf5ed",
+      "name": "Sticky Note f4287d90",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        640,
+        -96
+      ],
+      "parameters": {
+        "content": "## R6c – Weekly Price Summary\nראשון 07:20 (אחרי R3a) + ידני. לכל מסעדה פעילה הודעת טלגרם אחת: זיכויים פתוחים לפי ספק וסכום, כמה פריטים מחכים להחלטה, 5 העליות הגדולות של השבוע לפי ₪ לחודש, שורות Unconverted מהשבוע, הצעות Volatile (suggestMode) וקישור לדף R6b. שבוע בלי כלום: \"אין חריגות מחיר השבוע\".",
+        "color": 4,
+        "width": 1280,
+        "height": 224
+      }
+    }
+  ],
+  "connections": {
+    "Sunday 07:20": {
+      "main": [
+        [
+          {
+            "node": "Get Active Restaurants",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Active Restaurants": {
+      "main": [
+        [
+          {
+            "node": "Loop Restaurants",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run Now (test)": {
+      "main": [
+        [
+          {
+            "node": "Get Active Restaurants",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Settings": {
+      "main": [
+        [
+          {
+            "node": "Get Credits",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Credits": {
+      "main": [
+        [
+          {
+            "node": "Get Price Log",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Price Log": {
+      "main": [
+        [
+          {
+            "node": "Get Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Items": {
+      "main": [
+        [
+          {
+            "node": "Get Suppliers",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Suppliers": {
+      "main": [
+        [
+          {
+            "node": "Weekly Summary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Weekly Summary": {
+      "main": [
+        [
+          {
+            "node": "Has Chat?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has Chat?": {
+      "main": [
+        [
+          {
+            "node": "Send Summary",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Loop Restaurants",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Summary": {
+      "main": [
+        [
+          {
+            "node": "Loop Restaurants",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Loop Restaurants": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Get Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Jerusalem"
+  },
+  "pinData": {}
+}

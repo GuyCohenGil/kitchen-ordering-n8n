@@ -1,0 +1,1347 @@
+{
+  "name": "R1c - Orderer Form",
+  "nodes": [
+    {
+      "id": "b364192d-1186-4774-b414-7a51ae3ade36",
+      "name": "Open Orders Page",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "httpMethod": [
+          "GET",
+          "POST"
+        ],
+        "path": "pilot-orders/:r",
+        "responseMode": "responseNode",
+        "options": {
+          "ignoreBots": true
+        },
+        "multipleMethods": true
+      }
+    },
+    {
+      "id": "dd63c06d-50aa-4690-b5de-6e1f3ea37857",
+      "name": "Read Link",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        220,
+        0
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "k1",
+              "name": "d",
+              "type": "string",
+              "value": "={{ /^\\d{4}-\\d{2}-\\d{2}$/.test(String($json.query?.d ?? '')) ? $json.query.d : '' }}"
+            },
+            {
+              "id": "k2",
+              "name": "t",
+              "type": "string",
+              "value": "={{ /^[a-z0-9]{20,40}$/.test(String($json.query?.t ?? '')) ? $json.query.t : '' }}"
+            },
+            {
+              "id": "kr",
+              "name": "r",
+              "type": "string",
+              "value": "={{ String($json.params?.r ?? '').toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 40) }}"
+            }
+          ]
+        },
+        "includeOtherFields": false,
+        "mode": "manual"
+      }
+    },
+    {
+      "id": "d3107c3e-0082-4b0a-a0c2-6fd288169905",
+      "name": "Get Day Orders",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        440,
+        0
+      ],
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "resource": "record",
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Find Restaurant').first().json.fields?.['Base ID'] || 'none' }}"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "Orders"
+        },
+        "filterByFormula": "=AND({Token} != '', {Token} = '{{ $('Read Link').item.json.t }}', DATETIME_FORMAT({Order Date}, 'YYYY-MM-DD') = '{{ $('Read Link').item.json.d }}')",
+        "returnAll": true
+      },
+      "retryOnFail": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "e2fb4082-8d40-4732-bf34-1e7380ec1804",
+      "name": "Get Day Lines",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        660,
+        0
+      ],
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "resource": "record",
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Find Restaurant').first().json.fields?.['Base ID'] || 'none' }}"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ 'Order Lines' }}"
+        },
+        "filterByFormula": "={{ $('Get Day Orders').all().filter(i => i.json.id).length ? 'OR(' + $('Get Day Orders').all().filter(i => i.json.id).map(i => \"LEFT({Line Key}, 17) = '\" + i.json.id + \"'\").join(', ') + ')' : 'FALSE()' }}",
+        "returnAll": true
+      },
+      "executeOnce": true,
+      "retryOnFail": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "5758acf1-6ba9-4e83-b04b-e9b8b6d683cb",
+      "name": "Get Items",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        880,
+        0
+      ],
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "resource": "record",
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Find Restaurant').first().json.fields?.['Base ID'] || 'none' }}"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "Items"
+        },
+        "filterByFormula": "{Active}",
+        "returnAll": true
+      },
+      "executeOnce": true,
+      "retryOnFail": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "2f49c1da-bde7-4547-bc08-f0b6df9b94cb",
+      "name": "Get Suppliers",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        1100,
+        0
+      ],
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "resource": "record",
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Find Restaurant').first().json.fields?.['Base ID'] || 'none' }}"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "Suppliers"
+        },
+        "filterByFormula": "{Active}",
+        "returnAll": true
+      },
+      "executeOnce": true,
+      "retryOnFail": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "628e14c1-2215-4353-939c-28d9df35490d",
+      "name": "Build Page Data",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1320,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const BUSINESS = String((($('Get Settings').first().json || {}).fields || {})['Business Name'] || '').trim();\nconst DAYS = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת'];\nconst REASONS = ['אירוע', 'ספיישל', 'אחר'];\nconst STATUS = { Draft: 'draft', Approved: 'approved', Sent: 'sent', Cancelled: 'cancelled' };\nfunction ddmm(iso) { return String(iso || '').slice(8, 10) + '/' + String(iso || '').slice(5, 7); }\nfunction dayName(iso) { return DAYS[new Date(String(iso) + 'T12:00:00Z').getUTCDay()]; }\nfunction itemInfo(r) {\n  return { itemId: r.id, item: r.fields.Item, unit: r.fields['Count Unit'] || '', packName: r.fields['Pack Name'] || 'יחידה',\n    packSize: Number(r.fields['Pack Size']) || 1, dailyUsage: Number(r.fields['Daily Usage']) || 0,\n    safety: Number(r.fields['Safety Stock']) || 0, supplierIds: r.fields.Supplier || [] };\n}\nfunction buildMessage(supplier, deliveryDate, rows) {\n  const list = rows.filter(r => r.qty > 0).map(r => '• ' + r.item + ' – ' + r.qty + ' ' + r.packName);\n  return 'שלום ' + supplier + ',\\nהזמנה לאספקה ביום ' + dayName(deliveryDate) + ' ' + ddmm(deliveryDate) + ':\\n' +\n    (list.length ? list.join('\\n') : '(אין פריטים)') + '\\n\\nתודה, ' + BUSINESS;\n}\n\nfunction pageData(date, orderRecs, lineRecs, itemRecs, supplierRecs) {\n  const items = {};\n  for (const r of itemRecs) items[r.id] = itemInfo(r);\n  const sups = {};\n  for (const s of supplierRecs) sups[s.id] = s.fields;\n  const orders = orderRecs.map(o => {\n    const f = o.fields;\n    const supId = (f.Supplier || [])[0];\n    const sup = sups[supId] || {};\n    const mine = lineRecs.filter(l => String(l.fields['Line Key'] || '').startsWith(o.id + '|'));\n    const lines = [], manual = [];\n    for (const l of mine) {\n      const lf = l.fields;\n      const it = items[(lf.Item || [])[0]] || { itemId: (lf.Item || [])[0], item: lf.Line, unit: '', packName: 'יחידה', packSize: 1, dailyUsage: 0, safety: 0 };\n      if (lf.Source === 'Manual') {\n        manual.push({ lineKey: lf['Line Key'], itemId: it.itemId, item: it.item, packName: it.packName, qty: Number(lf['Final Packs']) || 0, reason: lf.Reason || 'אחר', note: lf.Note || '' });\n      } else {\n        lines.push({ lineKey: lf['Line Key'], itemId: it.itemId, item: it.item, unit: it.unit, packName: it.packName, packSize: it.packSize,\n          onHand: Number(lf['On Hand']) || 0, dailyUsage: it.dailyUsage, safety: it.safety, coverage: Number(lf['Coverage Days']) || 0,\n          suggested: Number(lf['Suggested Packs']) || 0, final: lf['Final Packs'] === undefined ? Number(lf['Suggested Packs']) || 0 : Number(lf['Final Packs']) });\n      }\n    }\n    const supplierItems = Object.values(items).filter(i => i.supplierIds.includes(supId)).map(i => ({ itemId: i.itemId, item: i.item, packName: i.packName }));\n    const upd = f['Updated At'] ? new Date(f['Updated At']).toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jerusalem' }) : '';\n    return { id: o.id, supplier: sup.Supplier || f.Order, supplierPhone: sup['Contact Phone'] || '', cutoff: sup.Cutoff || '', channel: sup.Channel || '', supplierEmail: sup['Contact Email'] || '',\n      deliveryDate: f['Delivery Date'], countedBy: f['Counted By'] || '', countedAt: upd, status: STATUS[f.Status] || 'draft',\n      notCounted: String(f['Not Counted'] || '').split('\\n').filter(Boolean), message: f.Message || '', sentAt: f['Sent At'] || '',\n      lines: lines.sort((a, b) => a.item.localeCompare(b.item, 'he')), manual, supplierItems };\n  }).filter(o => o.status !== 'cancelled');\n  return { date, businessName: BUSINESS, orders };\n}\n\nconst link = $('Read Link').first().json;\nconst orderRecs = $('Get Day Orders').all().map(i => i.json).filter(r => r.id);\nconst lineRecs = $('Get Day Lines').all().map(i => i.json).filter(r => r.id);\nconst itemRecs = $('Get Items').all().map(i => i.json).filter(r => r.id);\nconst supplierRecs = $('Get Suppliers').all().map(i => i.json).filter(r => r.id);\nconst data = pageData(link.d, orderRecs, lineRecs, itemRecs, supplierRecs);\nreturn [{ json: { orders: data.orders.length, dataJson: JSON.stringify(data).replace(/</g, '\\\\u003c') } }];\n"
+      }
+    },
+    {
+      "id": "a6bed55b-2064-4555-9176-4c0470b72d65",
+      "name": "Orders Page HTML",
+      "type": "n8n-nodes-base.html",
+      "typeVersion": 1.2,
+      "position": [
+        1540,
+        0
+      ],
+      "parameters": {
+        "operation": "generateHtmlTemplate",
+        "html": "=<!doctype html>\n<html lang=\"he\" dir=\"rtl\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1, viewport-fit=cover\">\n<meta name=\"robots\" content=\"noindex, nofollow\">\n<meta name=\"referrer\" content=\"no-referrer\">\n<title>הזמנות היום</title>\n<link rel=\"preconnect\" href=\"https://fonts.googleapis.com\">\n<link rel=\"stylesheet\" href=\"https://fonts.googleapis.com/css2?family=Heebo:wght@700;800&family=Assistant:wght@400;600;700&display=swap\">\n<style>[hidden]{display:none!important} body{margin:0}\n/* Layout: one narrow phone column. Supplier tabs (one per order of the day, sorted by cutoff) on top, the selected order's lines with steppers below, one sticky action bar. */\n:root {\n  --navy: #0B2153; --teal: #04858D; --teal-dark: #037A82; --coral: #F26B4F;\n  --bg: #F7F5F2; --surface: #FFFFFF; --line: #E3E1DC; --ink: #0B2153; --muted: #5A6478;\n  --chip: #E8F3F3; --warn-bg: #FDF0EC; --warn-ink: #9A3A24; --ok-bg: #E6F4EF; --ok-ink: #1E6B4F;\n \n  --display: \"Heebo\", \"Arial\", sans-serif; --body: \"Assistant\", \"Arial\", sans-serif;\n}\n@media (prefers-color-scheme: dark) { :root:not([data-theme=\"light\"]) {\n  --bg: #0A1327; --surface: #111D38; --line: #23304F; --ink: #EEF1F7; --muted: #A3ADC2;\n  --chip: #0F2E3A; --warn-bg: #3A1F19; --warn-ink: #F6B7A6; --ok-bg: #12352B; --ok-ink: #9FE0C5;\n  --teal-dark: #2BB3BB; color-scheme: dark } }\n:root[data-theme=\"dark\"] {\n  --bg: #0A1327; --surface: #111D38; --line: #23304F; --ink: #EEF1F7; --muted: #A3ADC2;\n  --chip: #0F2E3A; --warn-bg: #3A1F19; --warn-ink: #F6B7A6; --ok-bg: #12352B; --ok-ink: #9FE0C5;\n  --teal-dark: #2BB3BB; color-scheme: dark }\n\n* { box-sizing: border-box; }\nbody { background: var(--bg); color: var(--ink); font-family: var(--body); font-size: 17px; line-height: 1.5; direction: rtl; }\n.wrap { max-width: 520px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 12px 120px; }\nh1, h2 { font-family: var(--display); margin: 0; text-wrap: balance; }\nh1 { font-size: 26px; font-weight: 800; }\nh2 { font-size: 18px; font-weight: 700; }\nbutton { font: inherit; color: inherit; }\nbutton:focus-visible, a:focus-visible, select:focus-visible, input:focus-visible { outline: 3px solid var(--coral); outline-offset: 2px; }\n.num { font-variant-numeric: tabular-nums; }\nbdi { unicode-bidi: isolate; }\n\n\n.day { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap; padding-block: 6px 10px; }\n.day h1 { font-size: 22px; }\n.day small { color: var(--muted); font-size: 14px; }\n\n.suppliers { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; scrollbar-width: none; }\n.suppliers::-webkit-scrollbar { display: none; }\n.sup { flex: 0 0 auto; border: 1px solid var(--line); background: var(--surface); border-radius: 12px; padding: 8px 12px; min-height: 56px; cursor: pointer; text-align: start; display: grid; gap: 2px; }\n.sup b { font-size: 16px; font-weight: 700; }\n.sup span { font-size: 13px; color: var(--muted); display: flex; align-items: center; gap: 6px; }\n.sup[aria-selected=\"true\"] { border: 2px solid var(--teal-dark); background: var(--chip); }\n.dot { width: 9px; height: 9px; border-radius: 999px; background: var(--muted); display: inline-block; flex-shrink: 0; }\n.dot.draft { background: var(--coral); }\n.dot.approved { background: var(--teal-dark); }\n.dot.sent { background: var(--ok-ink); }\n\n.head { display: grid; gap: 6px; padding-block: 14px 4px; }\n.meta { display: flex; flex-wrap: wrap; gap: 6px 14px; color: var(--muted); font-size: 15px; }\n.status { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 700; padding: 2px 10px; border-radius: 999px; background: var(--warn-bg); color: var(--warn-ink); width: fit-content; }\n.status.approved { background: var(--chip); color: var(--teal-dark); }\n.status.sent { background: var(--ok-bg); color: var(--ok-ink); }\n\n.notice { background: var(--warn-bg); color: var(--warn-ink); border-radius: 12px; padding: 10px 14px; font-size: 15px; margin-block: 10px; }\n.notice b { font-weight: 700; }\n\n.list { display: grid; gap: 10px; margin-block: 12px; }\n.line { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; display: grid; gap: 8px; }\n.line-top { display: flex; align-items: center; gap: 12px; }\n.line-name { flex: 1; min-width: 0; }\n.line-name strong { display: block; font-size: 18px; font-weight: 700; }\n.line-name small { color: var(--muted); font-size: 14px; }\n.stepper { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }\n.stepper button { width: 44px; height: 44px; border-radius: 999px; border: 1px solid var(--line); background: var(--bg); font-size: 22px; font-weight: 700; cursor: pointer; display: grid; place-items: center; }\n.stepper button:active { transform: scale(.96); }\n.qty { min-width: 56px; text-align: center; }\n.qty b { display: block; font-family: var(--display); font-size: 24px; line-height: 1.1; }\n.qty span { font-size: 13px; color: var(--muted); }\n.line-foot { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; font-size: 14px; color: var(--muted); }\n.changed { color: var(--coral); font-weight: 700; }\n.why { border: 0; background: none; color: var(--teal-dark); font-weight: 600; padding: 0; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; min-height: 32px; }\n.calc { background: var(--bg); border-radius: 8px; padding: 8px 10px; font-size: 14px; color: var(--ink); }\n.zero { opacity: .72; }\n.tag { font-size: 12px; font-weight: 700; padding: 1px 8px; border-radius: 999px; background: var(--chip); color: var(--teal-dark); }\n\n.section-title { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap; margin-top: 18px; }\n.ghost { border: 1px dashed var(--teal-dark); background: transparent; color: var(--teal-dark); border-radius: 12px; padding: 12px; width: 100%; font-weight: 700; cursor: pointer; min-height: 48px; }\n.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 14px; display: grid; gap: 12px; margin-block: 10px; }\nlabel { font-weight: 600; font-size: 15px; display: block; margin-bottom: 4px; }\nselect, input[type=\"number\"], input[type=\"text\"] { width: 100%; font: inherit; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; min-height: 46px; }\n.reasons { display: flex; gap: 8px; flex-wrap: wrap; }\n.reasons button { border: 1px solid var(--line); background: var(--bg); border-radius: 999px; padding: 8px 16px; min-height: 44px; cursor: pointer; font-weight: 600; }\n.reasons button[aria-pressed=\"true\"] { background: var(--navy); color: #fff; border-color: var(--navy); }\n.row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }\n.err { color: var(--warn-ink); font-size: 14px; font-weight: 600; }\n\ndetails.msg { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; margin-top: 14px; }\ndetails.msg summary { cursor: pointer; font-weight: 700; color: var(--teal-dark); }\npre.msgtext { white-space: pre-wrap; font-family: var(--body); font-size: 16px; margin: 10px 0 0; background: var(--bg); border-radius: 8px; padding: 10px 12px; }\n\n.bar { position: fixed; inset: auto 0 0 0; background: var(--surface); border-top: 1px solid var(--line); padding-block: 12px calc(12px + env(safe-area-inset-bottom, 0px)); padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); z-index: 5; }\n.bar .in { max-width: 520px; margin: 0 auto; display: flex; gap: 10px; align-items: center; }\n.bar .sum { flex: 1; font-size: 14px; color: var(--muted); min-width: 0; }\n.bar .sum b { color: var(--ink); font-size: 16px; }\n.primary { background: var(--teal-dark); color: #fff; border: 0; border-radius: 999px; padding: 12px 22px; font-weight: 700; font-size: 18px; min-height: 50px; cursor: pointer; }\n.secondary { background: transparent; color: var(--teal-dark); border: 2px solid var(--teal-dark); border-radius: 999px; padding: 10px 18px; font-weight: 700; min-height: 48px; cursor: pointer; }\n.btns { display: flex; flex-wrap: wrap; gap: 10px; }\n.contact { font-size: 15px; color: var(--muted); }\n.contact b { color: var(--ink); }\na.wa { display: inline-flex; align-items: center; justify-content: center; background: var(--teal-dark); color: #fff; text-decoration: none; border-radius: 999px; padding: 12px 22px; font-weight: 700; min-height: 50px; }\n\n@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }\n\n.toast { position: fixed; inset: auto 16px calc(90px + env(safe-area-inset-bottom, 0px)) 16px; max-width: 488px; margin: 0 auto; background: var(--navy); color: #fff; border-radius: 12px; padding: 12px 14px; font-weight: 600; z-index: 9; }\n.toast.err { background: var(--warn-ink); }\nbutton[disabled] { opacity: .6; cursor: progress; }\n.empty { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 18px; margin-top: 16px; }\n</style>\n</head>\n<body>\n<main class=\"wrap\">\n  <section id=\"view-order\">\n    <div class=\"day\">\n      <h1 id=\"dayTitle\"></h1>\n      <small id=\"dayProgress\"></small>\n    </div>\n    <div class=\"empty\" id=\"empty\" hidden>אין הזמנות לתאריך הזה, או שהקישור לא תקין. פתחו את הקישור מההודעה האחרונה.</div>\n    <div class=\"suppliers\" role=\"tablist\" aria-label=\"הזמנות היום\" id=\"supTabs\"></div>\n\n    <div id=\"edit\">\n      <div class=\"head\">\n        <span class=\"status\" id=\"status\"></span>\n        <h1 id=\"supplier\"></h1>\n        <div class=\"meta\">\n          <span id=\"cutoffWrap\">להזמין עד <b id=\"cutoff\" class=\"num\"></b></span>\n          <span>אספקה: <b id=\"delivery\" class=\"num\"></b></span>\n          <span id=\"countedWrap\">נספר ע\"י <b id=\"countedBy\"></b> · <bdi id=\"countedAt\" class=\"num\"></bdi></span>\n        </div>\n      </div>\n      <div class=\"notice\" id=\"notCounted\" hidden></div>\n      <div class=\"list\" id=\"lines\"></div>\n\n      <div class=\"section-title\"><h2>שורה ידנית</h2><small class=\"contact\">לאירוע, ספיישל או משהו שלא נספר</small></div>\n      <div class=\"list\" id=\"manualLines\"></div>\n      <button type=\"button\" class=\"ghost\" id=\"addManual\">+ הוספת שורה ידנית</button>\n      <form class=\"panel\" id=\"manualForm\" hidden novalidate>\n        <div>\n          <label for=\"mItem\">פריט</label>\n          <select id=\"mItem\"></select>\n        </div>\n        <div class=\"row2\">\n          <div>\n            <label for=\"mQty\">כמות</label>\n            <input type=\"number\" id=\"mQty\" min=\"1\" step=\"1\" value=\"1\" inputmode=\"numeric\">\n          </div>\n          <div>\n            <label for=\"mUnit\">יחידה</label>\n            <input type=\"text\" id=\"mUnit\" readonly>\n          </div>\n        </div>\n        <div>\n          <label id=\"reasonLabel\">סיבה (חובה)</label>\n          <div class=\"reasons\" role=\"group\" aria-labelledby=\"reasonLabel\" id=\"reasons\">\n            <button type=\"button\" aria-pressed=\"false\" data-r=\"אירוע\">אירוע</button>\n            <button type=\"button\" aria-pressed=\"false\" data-r=\"ספיישל\">ספיישל</button>\n            <button type=\"button\" aria-pressed=\"false\" data-r=\"אחר\">אחר</button>\n          </div>\n        </div>\n        <div>\n          <label for=\"mNote\">הערה</label>\n          <input type=\"text\" id=\"mNote\" maxlength=\"200\" placeholder=\"למשל: אירוע 40 איש ביום שלישי\">\n        </div>\n        <div class=\"err\" id=\"mErr\" hidden>בחרו סיבה לשורה הידנית.</div>\n        <div class=\"btns\">\n          <button type=\"submit\" class=\"primary\">הוספה</button>\n          <button type=\"button\" class=\"secondary\" id=\"mCancel\">ביטול</button>\n        </div>\n      </form>\n\n      <details class=\"msg\" id=\"msgPreview\">\n        <summary>כך תיראה ההודעה לספק</summary>\n        <pre class=\"msgtext\" id=\"msgText\"></pre>\n      </details>\n    </div>\n\n    <div id=\"done\" hidden>\n      <div class=\"head\">\n        <span class=\"status\" id=\"doneStatus\"></span>\n        <h1>ההזמנה ל<span id=\"doneSupplier\"></span></h1>\n        <p class=\"contact\" id=\"doneHint\"></p>\n      </div>\n      <pre class=\"msgtext\" id=\"finalText\"></pre>\n      <p class=\"contact\" id=\"phoneWrap\"><span id=\"phoneLabel\">טלפון הספק: </span><b><bdi id=\"supplierPhone\" class=\"num\"></bdi></b></p>\n      <div class=\"btns\">\n        <button type=\"button\" class=\"primary\" id=\"copy\">העתקת ההודעה</button>\n        <a class=\"wa\" id=\"waLink\" href=\"#\" target=\"_blank\" rel=\"noopener\">פתיחה בוואטסאפ</a>\n        <a class=\"wa\" id=\"mailLink\" href=\"#\" hidden>פתיחה במייל</a>\n      </div>\n      <p class=\"contact\" id=\"copyMsg\" hidden role=\"status\"></p>\n      <div class=\"btns\" style=\"margin-top:14px\">\n        <button type=\"button\" class=\"secondary\" id=\"markSent\">סימנתי שנשלחה</button>\n        <button type=\"button\" class=\"secondary\" id=\"backEdit\">חזרה לעריכה</button>\n        <button type=\"button\" class=\"secondary\" id=\"nextOrder\" hidden>להזמנה הבאה</button>\n      </div>\n    </div>\n  </section>\n</main>\n\n<div class=\"bar\" id=\"bar\">\n  <div class=\"in\">\n    <div class=\"sum\" id=\"sum\"></div>\n    <button type=\"button\" class=\"primary\" id=\"approve\">אישור הזמנה</button>\n  </div>\n</div>\n<div class=\"toast\" id=\"toast\" role=\"status\" hidden></div>\n<script id=\"order-data\" type=\"application/json\">{{ $json.dataJson }}</script>\n<script>\n(function () {\n  const D = JSON.parse(document.getElementById('order-data').textContent);\n  const P = new URLSearchParams(location.search);\n  const LINK = { d: P.get('d') || '', t: P.get('t') || '' };\n  D.orders.sort((a, b) => String(a.cutoff).localeCompare(String(b.cutoff)));\n  const open = new Set();\n  let cur = Math.max(0, D.orders.findIndex(o => o.status === 'draft'));\n  let reason = '';\n  let busy = false;\n  const $ = id => document.getElementById(id);\n  const esc = s => String(s == null ? '' : s).replace(/[&<>\"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '\"': '&quot;', \"'\": '&#39;' }[c]));\n  const ddmm = iso => String(iso || '').slice(8, 10) + '/' + String(iso || '').slice(5, 7);\n  const DAYS = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת'];\n  const dayName = iso => DAYS[new Date(String(iso) + 'T12:00:00Z').getUTCDay()];\n  const fmt = n => (Math.round(n * 100) / 100).toLocaleString('he-IL');\n  const STATUS = { draft: 'טיוטה · עוד לא נשלחה', approved: 'אושרה · מוכנה לשליחה', sent: 'נשלחה' };\n  const O = () => D.orders[cur];\n  const lineCount = o => o.lines.filter(l => l.final > 0).length + o.manual.filter(m => m.qty > 0).length;\n\n  function toast(text, isErr) { const t = $('toast'); t.textContent = text; t.className = 'toast' + (isErr ? ' err' : ''); t.hidden = false; clearTimeout(toast.h); toast.h = setTimeout(() => { t.hidden = true; }, 4000); }\n  async function act(body) {\n    busy = true; document.querySelectorAll('.primary, .secondary').forEach(b => { b.disabled = true; });\n    try {\n      const r = await fetch(location.pathname, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({ d: LINK.d, t: LINK.t }, body)) });\n      const j = await r.json().catch(() => ({ ok: false, error: 'תקלה בשרת. נסו שוב בעוד רגע.' }));\n      if (!r.ok || !j.ok) throw new Error(j.error || 'הפעולה לא נשמרה. נסו שוב.');\n      return j;\n    } finally { busy = false; document.querySelectorAll('.primary, .secondary').forEach(b => { b.disabled = false; }); }\n  }\n\n  $('dayTitle').textContent = 'הזמנות היום · ' + dayName(D.date) + ' ' + ddmm(D.date);\n\n  function message(o) {\n    const rows = o.lines.filter(l => l.final > 0).map(l => '• ' + l.item + ' – ' + l.final + ' ' + l.packName)\n      .concat(o.manual.filter(m => m.qty > 0).map(m => '• ' + m.item + ' – ' + m.qty + ' ' + m.packName));\n    return 'שלום ' + o.supplier + ',\\nהזמנה לאספקה ביום ' + dayName(o.deliveryDate) + ' ' + ddmm(o.deliveryDate) + ':\\n' +\n      (rows.length ? rows.join('\\n') : '(אין פריטים)') + '\\n\\nתודה, ' + D.businessName;\n  }\n  function lineHTML(l, i) {\n    const changed = l.final !== l.suggested;\n    const need = l.dailyUsage * l.coverage + l.safety - l.onHand;\n    return '<div class=\"line' + (l.final === 0 ? ' zero' : '') + '\" data-i=\"' + i + '\">' +\n      '<div class=\"line-top\"><div class=\"line-name\"><strong>' + esc(l.item) + '</strong>' +\n      '<small>במלאי <bdi class=\"num\">' + fmt(l.onHand) + ' ' + esc(l.unit) + '</bdi></small></div>' +\n      '<div class=\"stepper\"><button type=\"button\" aria-label=\"הורדה\" data-step=\"-1\">−</button>' +\n      '<div class=\"qty\"><b class=\"num\">' + l.final + '</b><span>' + esc(l.packName) + '</span></div>' +\n      '<button type=\"button\" aria-label=\"הוספה\" data-step=\"1\">+</button></div></div>' +\n      '<div class=\"line-foot\">' + (changed ? '<span class=\"changed\">שונה. ההצעה הייתה ' + l.suggested + '</span>' : '<span>הצעת המערכת</span>') +\n      '<button type=\"button\" class=\"why\" data-why=\"' + i + '\">איך חושב?</button></div>' +\n      '<div class=\"calc\" id=\"calc-' + i + '\"' + (open.has(O().id + i) ? '' : ' hidden') + '>' +\n      'צריכה <bdi class=\"num\">' + fmt(l.dailyUsage) + ' ' + esc(l.unit) + '</bdi> ליום × <bdi class=\"num\">' + l.coverage + '</bdi> ימים עד האספקה הבאה' +\n      ' + מלאי ביטחון <bdi class=\"num\">' + fmt(l.safety) + '</bdi> − במלאי <bdi class=\"num\">' + fmt(l.onHand) + '</bdi>' +\n      ' = <bdi class=\"num\">' + fmt(Math.max(0, need)) + ' ' + esc(l.unit) + '</bdi>. ' + esc(l.packName) + ' = <bdi class=\"num\">' + fmt(l.packSize) + ' ' + esc(l.unit) + '</bdi>, מעגלים למעלה: <b class=\"num\">' + l.suggested + '</b>.' +\n      '</div></div>';\n  }\n  function manualHTML(m, i) {\n    return '<div class=\"line' + (m.qty === 0 ? ' zero' : '') + '\" data-m=\"' + i + '\"><div class=\"line-top\"><div class=\"line-name\"><strong>' + esc(m.item) + '</strong>' +\n      '<small><span class=\"tag\">' + esc(m.reason) + '</span>' + (m.note ? ' ' + esc(m.note) : '') + '</small></div>' +\n      '<div class=\"stepper\"><button type=\"button\" aria-label=\"הורדה\" data-mstep=\"-1\">−</button>' +\n      '<div class=\"qty\"><b class=\"num\">' + m.qty + '</b><span>' + esc(m.packName) + '</span></div>' +\n      '<button type=\"button\" aria-label=\"הוספה\" data-mstep=\"1\">+</button></div></div></div>';\n  }\n  function renderTabs() {\n    $('supTabs').innerHTML = D.orders.map((o, i) =>\n      '<button type=\"button\" class=\"sup\" role=\"tab\" aria-selected=\"' + (i === cur) + '\" data-sup=\"' + i + '\">' +\n      '<b>' + esc(o.supplier) + '</b><span><i class=\"dot ' + o.status + '\"></i>' + (o.cutoff ? 'עד ' + esc(o.cutoff) + ' · ' : '') + lineCount(o) + ' שורות</span></button>').join('');\n    const left = D.orders.filter(o => o.status === 'draft').length;\n    $('dayProgress').textContent = !D.orders.length ? '' : left ? left + ' מתוך ' + D.orders.length + ' מחכות לאישור' : 'כל ההזמנות אושרו';\n  }\n  function renderEdit() {\n    const o = O();\n    $('status').textContent = STATUS[o.status]; $('status').className = 'status ' + o.status;\n    $('supplier').textContent = o.supplier;\n    $('cutoffWrap').hidden = !o.cutoff; $('cutoff').textContent = o.cutoff;\n    $('delivery').textContent = 'יום ' + dayName(o.deliveryDate) + ' ' + ddmm(o.deliveryDate);\n    $('countedWrap').hidden = !o.countedBy; $('countedBy').textContent = o.countedBy; $('countedAt').textContent = o.countedAt;\n    $('notCounted').hidden = !o.notCounted.length;\n    $('notCounted').innerHTML = '<b>לא נספרו היום:</b> ' + o.notCounted.map(esc).join(', ') + '. אם צריך מהם, הוסיפו שורה ידנית.';\n    $('lines').innerHTML = o.lines.map(lineHTML).join('');\n    $('manualLines').innerHTML = o.manual.map(manualHTML).join('');\n    $('msgText').textContent = message(o);\n    $('mItem').innerHTML = o.supplierItems.map((it, i) => '<option value=\"' + i + '\">' + esc(it.item) + '</option>').join('');\n    syncUnit();\n    const edits = o.lines.filter(l => l.final !== l.suggested).length;\n    $('sum').innerHTML = esc(o.supplier) + ': <b class=\"num\">' + lineCount(o) + '</b> שורות' + (edits ? ' · <span class=\"changed\">' + edits + ' שינויים</span>' : '');\n  }\n  function waNumber(p) { const d = String(p || '').replace(/\\D/g, ''); return d.startsWith('0') ? '972' + d.slice(1) : d; }\n  function renderDone() {\n    const o = O();\n    $('doneStatus').textContent = STATUS[o.status]; $('doneStatus').className = 'status ' + o.status;\n    $('doneSupplier').textContent = o.supplier;\n    $('doneHint').textContent = o.status === 'sent' ? 'סומן שנשלחה.' : 'המערכת לא שולחת לספק. שלחו בעצמכם, ואז סמנו שנשלחה.';\n    const text = o.message || message(o);\n    $('finalText').textContent = text;\n    $('phoneWrap').hidden = !o.supplierPhone; $('supplierPhone').textContent = o.supplierPhone;\n    const byMail = o.channel === 'Email' && !!o.supplierEmail;\n    $('phoneLabel').textContent = byMail ? 'מייל הספק: ' : 'טלפון הספק: ';\n    $('phoneWrap').hidden = byMail ? false : !o.supplierPhone; $('supplierPhone').textContent = byMail ? o.supplierEmail : o.supplierPhone;\n    $('waLink').hidden = byMail || !o.supplierPhone; $('mailLink').hidden = !byMail;\n    $('waLink').href = 'https://wa.me/' + waNumber(o.supplierPhone) + '?text=' + encodeURIComponent(text);\n    $('mailLink').href = 'mailto:' + o.supplierEmail + '?subject=' + encodeURIComponent('הזמנה מ' + D.businessName + ' לאספקה ב-' + ddmm(o.deliveryDate)) + '&body=' + encodeURIComponent(text.replace(/\\n/g, '\\r\\n'));\n    $('markSent').hidden = o.status === 'sent'; $('backEdit').hidden = o.status === 'sent';\n    const next = D.orders.findIndex(x => x.status === 'draft');\n    $('nextOrder').hidden = next < 0; $('nextOrder').dataset.next = next;\n    $('copyMsg').hidden = true;\n  }\n  function render() {\n    $('empty').hidden = D.orders.length > 0;\n    if (!D.orders.length) { $('edit').hidden = true; $('done').hidden = true; $('bar').hidden = true; $('supTabs').innerHTML = ''; return; }\n    const editing = O().status === 'draft';\n    $('edit').hidden = !editing; $('done').hidden = editing; $('bar').hidden = !editing;\n    renderTabs();\n    editing ? renderEdit() : renderDone();\n  }\n\n  document.addEventListener('click', e => {\n    if (busy) return;\n    const sp = e.target.closest('[data-sup]');\n    if (sp) { cur = Number(sp.dataset.sup); $('manualForm').hidden = true; $('addManual').hidden = false; render(); window.scrollTo(0, 0); return; }\n    const s = e.target.closest('[data-step]');\n    if (s) { const l = O().lines[Number(s.closest('.line').dataset.i)]; l.final = Math.max(0, l.final + Number(s.dataset.step)); render(); return; }\n    const ms = e.target.closest('[data-mstep]');\n    if (ms) { const m = O().manual; const i = Number(ms.closest('.line').dataset.m); m[i].qty = Math.max(0, m[i].qty + Number(ms.dataset.mstep)); if (m[i].qty === 0 && !m[i].lineKey) m.splice(i, 1); render(); return; }\n    const w = e.target.closest('[data-why]');\n    if (w) { const k = O().id + w.dataset.why; open.has(k) ? open.delete(k) : open.add(k); $('calc-' + w.dataset.why).hidden = !open.has(k); return; }\n    const r = e.target.closest('[data-r]');\n    if (r) { reason = r.dataset.r; document.querySelectorAll('#reasons button').forEach(b => b.setAttribute('aria-pressed', String(b === r))); $('mErr').hidden = true; }\n  });\n\n  function syncUnit() { const it = O() && O().supplierItems[Number($('mItem').value) || 0]; $('mUnit').value = it ? it.packName : ''; }\n  $('mItem').addEventListener('change', syncUnit);\n  $('addManual').addEventListener('click', () => { $('manualForm').hidden = false; $('addManual').hidden = true; $('mItem').focus(); });\n  $('mCancel').addEventListener('click', () => { $('manualForm').hidden = true; $('addManual').hidden = false; });\n  $('manualForm').addEventListener('submit', e => {\n    e.preventDefault();\n    if (!reason) { $('mErr').hidden = false; return; }\n    const it = O().supplierItems[Number($('mItem').value)];\n    if (!it) return;\n    O().manual.push({ itemId: it.itemId, item: it.item, packName: it.packName, qty: Math.max(1, Math.round(Number($('mQty').value)) || 1), reason, note: $('mNote').value.trim() });\n    reason = ''; $('mNote').value = ''; $('mQty').value = 1;\n    document.querySelectorAll('#reasons button').forEach(b => b.setAttribute('aria-pressed', 'false'));\n    $('manualForm').hidden = true; $('addManual').hidden = false; render();\n  });\n\n  $('approve').addEventListener('click', async () => {\n    const o = O();\n    try {\n      const j = await act({ orderId: o.id, action: 'approve',\n        lines: o.lines.map(l => ({ lineKey: l.lineKey, final: l.final })).concat(o.manual.filter(m => m.lineKey).map(m => ({ lineKey: m.lineKey, final: m.qty }))),\n        manual: o.manual.filter(m => !m.lineKey).map(m => ({ itemId: m.itemId, qty: m.qty, reason: m.reason, note: m.note })) });\n      o.status = 'approved'; o.message = j.message;\n      if (j.manual) o.manual = j.manual;\n      render(); window.scrollTo(0, 0); toast('ההזמנה אושרה ונשמרה.');\n    } catch (err) { toast(err.message, true); }\n  });\n  $('backEdit').addEventListener('click', async () => {\n    try { await act({ orderId: O().id, action: 'reopen' }); location.reload(); } catch (err) { toast(err.message, true); }\n  });\n  $('nextOrder').addEventListener('click', () => { cur = Number($('nextOrder').dataset.next); render(); window.scrollTo(0, 0); });\n  $('markSent').addEventListener('click', async () => {\n    try { await act({ orderId: O().id, action: 'sent' }); O().status = 'sent'; render(); toast('סומן שנשלחה.'); } catch (err) { toast(err.message, true); }\n  });\n  $('copy').addEventListener('click', () => {\n    const text = $('finalText').textContent;\n    const ok = () => { $('copyMsg').hidden = false; $('copyMsg').textContent = 'ההודעה הועתקה. הדביקו אותה בשיחה עם הספק.'; };\n    const fallback = () => { const rg = document.createRange(); rg.selectNodeContents($('finalText')); const sel = getSelection(); sel.removeAllRanges(); sel.addRange(rg); $('copyMsg').hidden = false; $('copyMsg').textContent = 'סימנתי את הטקסט. העתיקו אותו ידנית.'; };\n    try { navigator.clipboard.writeText(text).then(ok, fallback); } catch (err) { fallback(); }\n  });\n  render();\n})();\n</script>\n</body>\n</html>\n"
+      }
+    },
+    {
+      "id": "0e7e926b-2085-4537-a688-24f626bffa40",
+      "name": "Send Page",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        1760,
+        0
+      ],
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "={{ $json.html }}",
+        "options": {
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Content-Type",
+                "value": "text/html; charset=utf-8"
+              },
+              {
+                "name": "Cache-Control",
+                "value": "no-store"
+              },
+              {
+                "name": "X-Robots-Tag",
+                "value": "noindex, nofollow"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "ccaf9c43-fbea-4236-b00c-9dd8c449f3c8",
+      "name": "Read Action",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        220,
+        400
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "a1",
+              "name": "d",
+              "type": "string",
+              "value": "={{ /^\\d{4}-\\d{2}-\\d{2}$/.test(String($json.body?.d ?? '')) ? $json.body.d : '' }}"
+            },
+            {
+              "id": "a2",
+              "name": "t",
+              "type": "string",
+              "value": "={{ /^[a-z0-9]{20,40}$/.test(String($json.body?.t ?? '')) ? $json.body.t : '' }}"
+            },
+            {
+              "id": "a3",
+              "name": "orderId",
+              "type": "string",
+              "value": "={{ /^rec[A-Za-z0-9]{14}$/.test(String($json.body?.orderId ?? '')) ? $json.body.orderId : '' }}"
+            },
+            {
+              "id": "a4",
+              "name": "action",
+              "type": "string",
+              "value": "={{ ['approve', 'reopen', 'sent'].includes($json.body?.action) ? $json.body.action : 'unknown' }}"
+            },
+            {
+              "id": "a5",
+              "name": "lines",
+              "type": "array",
+              "value": "={{ Array.isArray($json.body?.lines) ? $json.body.lines.slice(0, 200) : [] }}"
+            },
+            {
+              "id": "a6",
+              "name": "manual",
+              "type": "array",
+              "value": "={{ Array.isArray($json.body?.manual) ? $json.body.manual.slice(0, 50) : [] }}"
+            },
+            {
+              "id": "kr",
+              "name": "r",
+              "type": "string",
+              "value": "={{ String($json.params?.r ?? '').toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 40) }}"
+            }
+          ]
+        },
+        "includeOtherFields": false,
+        "mode": "manual"
+      }
+    },
+    {
+      "id": "0444741a-f7e2-4238-bdf2-77115c42233c",
+      "name": "Get Order",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        440,
+        400
+      ],
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "resource": "record",
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Find Restaurant For Action').first().json.fields?.['Base ID'] || 'none' }}"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "Orders"
+        },
+        "filterByFormula": "=AND({Token} != '', {Token} = '{{ $('Read Action').item.json.t }}', RECORD_ID() = '{{ $('Read Action').item.json.orderId }}', DATETIME_FORMAT({Order Date}, 'YYYY-MM-DD') = '{{ $('Read Action').item.json.d }}')",
+        "returnAll": true
+      },
+      "retryOnFail": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "541c0495-4f05-418f-bb30-a297e571af39",
+      "name": "Get Order Lines",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        660,
+        400
+      ],
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "resource": "record",
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Find Restaurant For Action').first().json.fields?.['Base ID'] || 'none' }}"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ 'Order Lines' }}"
+        },
+        "filterByFormula": "=LEFT({Line Key}, 17) = '{{ $('Read Action').first().json.orderId || 'none' }}'",
+        "returnAll": true
+      },
+      "executeOnce": true,
+      "retryOnFail": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "108ab04d-03e1-4e79-9b06-e437b295eda6",
+      "name": "Get Items For Action",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        880,
+        400
+      ],
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "resource": "record",
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Find Restaurant For Action').first().json.fields?.['Base ID'] || 'none' }}"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "Items"
+        },
+        "filterByFormula": "{Active}",
+        "returnAll": true
+      },
+      "executeOnce": true,
+      "retryOnFail": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "bfba5685-27a9-4b01-9d57-8c83ac331d35",
+      "name": "Get Suppliers For Action",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        1100,
+        400
+      ],
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "resource": "record",
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Find Restaurant For Action').first().json.fields?.['Base ID'] || 'none' }}"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "Suppliers"
+        },
+        "filterByFormula": "{Active}",
+        "returnAll": true
+      },
+      "executeOnce": true,
+      "retryOnFail": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "c964e29b-f4aa-4d2e-97cc-b9d6757127e2",
+      "name": "Check And Plan Action",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1320,
+        400
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "\nconst BUSINESS = String((($('Get Settings For Action').first().json || {}).fields || {})['Business Name'] || '').trim();\nconst DAYS = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת'];\nconst REASONS = ['אירוע', 'ספיישל', 'אחר'];\nconst STATUS = { Draft: 'draft', Approved: 'approved', Sent: 'sent', Cancelled: 'cancelled' };\nfunction ddmm(iso) { return String(iso || '').slice(8, 10) + '/' + String(iso || '').slice(5, 7); }\nfunction dayName(iso) { return DAYS[new Date(String(iso) + 'T12:00:00Z').getUTCDay()]; }\nfunction itemInfo(r) {\n  return { itemId: r.id, item: r.fields.Item, unit: r.fields['Count Unit'] || '', packName: r.fields['Pack Name'] || 'יחידה',\n    packSize: Number(r.fields['Pack Size']) || 1, dailyUsage: Number(r.fields['Daily Usage']) || 0,\n    safety: Number(r.fields['Safety Stock']) || 0, supplierIds: r.fields.Supplier || [] };\n}\nfunction buildMessage(supplier, deliveryDate, rows) {\n  const list = rows.filter(r => r.qty > 0).map(r => '• ' + r.item + ' – ' + r.qty + ' ' + r.packName);\n  return 'שלום ' + supplier + ',\\nהזמנה לאספקה ביום ' + dayName(deliveryDate) + ' ' + ddmm(deliveryDate) + ':\\n' +\n    (list.length ? list.join('\\n') : '(אין פריטים)') + '\\n\\nתודה, ' + BUSINESS;\n}\n\nfunction planAction(req, orderRecs, lineRecs, itemRecs, supplierRecs) {\n  const fail = (code, error) => ({ route: 'error', code, ok: false, error });\n  const o = orderRecs[0];\n  if (!o) return fail(404, 'ההזמנה לא נמצאה. פתחו שוב את הקישור מההודעה.');\n  const status = o.fields.Status || 'Draft';\n  const supId = (o.fields.Supplier || [])[0];\n  const supplier = ((supplierRecs.find(s => s.id === supId) || {}).fields || {}).Supplier || o.fields.Order;\n  if (req.action === 'reopen') {\n    if (status !== 'Approved') return fail(409, 'אפשר לחזור לעריכה רק בהזמנה שאושרה ועוד לא נשלחה.');\n    return { route: 'status', ok: true, orderId: o.id, fields: { Status: 'Draft' }, status: 'draft' };\n  }\n  if (req.action === 'sent') {\n    if (status !== 'Approved') return fail(409, 'קודם מאשרים את ההזמנה, ואז מסמנים שנשלחה.');\n    return { route: 'status', ok: true, orderId: o.id, fields: { Status: 'Sent', 'Sent At': new Date().toISOString() }, status: 'sent' };\n  }\n  if (req.action !== 'approve') return fail(400, 'פעולה לא מוכרת.');\n  if (status !== 'Draft') return fail(409, 'ההזמנה כבר אושרה. רעננו את הדף.');\n  const items = {};\n  for (const r of itemRecs) items[r.id] = itemInfo(r);\n  const mine = lineRecs.filter(l => String(l.fields['Line Key'] || '').startsWith(o.id + '|'));\n  const sentFinal = {};\n  for (const l of (req.lines || [])) if (l && typeof l.lineKey === 'string') sentFinal[l.lineKey] = l.final;\n  const clean = v => { const n = Math.round(Number(v)); return Number.isFinite(n) ? Math.min(999, Math.max(0, n)) : null; };\n  const writes = [];\n  const rows = [];\n  for (const l of mine) {\n    const lf = l.fields;\n    const it = items[(lf.Item || [])[0]] || { item: lf.Line, packName: 'יחידה' };\n    const key = lf['Line Key'];\n    let qty = Number(lf['Final Packs']) || 0;\n    if (key in sentFinal) { const c = clean(sentFinal[key]); if (c === null) return fail(400, 'כמות לא תקינה ב' + it.item + '.'); qty = c; }\n    writes.push({ 'Line Key': key, 'Final Packs': qty });\n    rows.push({ item: it.item, qty, packName: it.packName });\n  }\n  let n = 0;\n  for (const m of (req.manual || [])) {\n    if (!m || typeof m.itemId !== 'string') continue;\n    if (m.lineKey && mine.some(l => l.fields['Line Key'] === m.lineKey)) continue;\n    const it = items[m.itemId];\n    if (!it || !it.supplierIds.includes(supId)) return fail(400, 'פריט לא שייך לספק הזה.');\n    if (!REASONS.includes(m.reason)) return fail(400, 'לשורה ידנית חייבת להיות סיבה: אירוע, ספיישל או אחר.');\n    const qty = clean(m.qty);\n    if (!qty) return fail(400, 'כמות לא תקינה בשורה הידנית של ' + it.item + '.');\n    n += 1;\n    const key = o.id + '|m|' + it.itemId + '|' + Date.now() + n;\n    writes.push({ 'Line Key': key, Line: it.item, Order: [o.id], Item: [it.itemId], Source: 'Manual', Reason: m.reason,\n      Note: String(m.note || '').slice(0, 200), 'Suggested Packs': 0, 'Final Packs': qty });\n    rows.push({ item: it.item, qty, packName: it.packName });\n  }\n  if (!rows.some(r => r.qty > 0)) return fail(400, 'אין בהזמנה אף שורה עם כמות.');\n  const message = buildMessage(supplier, o.fields['Delivery Date'], rows);\n  return { route: 'approve', ok: true, orderId: o.id, writes, message, status: 'approved',\n    fields: { Status: 'Approved', Message: message, 'Approved At': new Date().toISOString(), 'Approved By': 'מזמין' } };\n}\n\nconst req = $('Read Action').first().json;\nconst orderRecs = $('Get Order').all().map(i => i.json).filter(r => r.id);\nconst lineRecs = $('Get Order Lines').all().map(i => i.json).filter(r => r.id);\nconst itemRecs = $('Get Items For Action').all().map(i => i.json).filter(r => r.id);\nconst supplierRecs = $('Get Suppliers For Action').all().map(i => i.json).filter(r => r.id);\nreturn [{ json: planAction(req, orderRecs, lineRecs, itemRecs, supplierRecs) }];\n"
+      }
+    },
+    {
+      "id": "f04f33b0-caa9-43d0-9cf8-c14c309255e9",
+      "name": "Route Action",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.4,
+      "position": [
+        1540,
+        400
+      ],
+      "parameters": {
+        "mode": "rules",
+        "rules": {
+          "values": [
+            {
+              "outputKey": "approve",
+              "renameOutput": true,
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.route }}",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "rightValue": "approve"
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "outputKey": "status",
+              "renameOutput": true,
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.route }}",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "rightValue": "status"
+                  }
+                ],
+                "combinator": "and"
+              }
+            }
+          ]
+        },
+        "options": {
+          "fallbackOutput": "extra",
+          "renameFallbackOutput": "error"
+        }
+      }
+    },
+    {
+      "id": "d0259a24-3855-440d-a68c-58f4201655d2",
+      "name": "Split Line Writes",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1.1,
+      "position": [
+        1760,
+        300
+      ],
+      "parameters": {
+        "fieldToSplitOut": "writes"
+      }
+    },
+    {
+      "id": "6b0c1011-0e64-457f-ae1b-2bd48cc9688f",
+      "name": "Save Final Lines",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        1980,
+        300
+      ],
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "resource": "record",
+        "operation": "upsert",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Find Restaurant For Action').first().json.fields?.['Base ID'] || 'none' }}"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ 'Order Lines' }}"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "matchingColumns": [
+            "Line Key"
+          ],
+          "value": {},
+          "schema": [
+            {
+              "id": "Line Key",
+              "displayName": "Line Key",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Final Packs",
+              "displayName": "Final Packs",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Line",
+              "displayName": "Line",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Order",
+              "displayName": "Order",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "array",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Item",
+              "displayName": "Item",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "array",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Source",
+              "displayName": "Source",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Reason",
+              "displayName": "Reason",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Note",
+              "displayName": "Note",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Suggested Packs",
+              "displayName": "Suggested Packs",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ]
+        },
+        "options": {
+          "typecast": true
+        }
+      },
+      "retryOnFail": true
+    },
+    {
+      "id": "f287003d-fb7b-4e52-9be4-541707dca620",
+      "name": "Approve Order",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        2200,
+        300
+      ],
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "resource": "record",
+        "operation": "update",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Find Restaurant For Action').first().json.fields?.['Base ID'] || 'none' }}"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "Orders"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "matchingColumns": [
+            "id"
+          ],
+          "value": {
+            "id": "={{ $('Check And Plan Action').first().json.orderId }}",
+            "Status": "Approved",
+            "Message": "={{ $('Check And Plan Action').first().json.message }}",
+            "Approved At": "={{ $('Check And Plan Action').first().json.fields['Approved At'] }}",
+            "Approved By": "מזמין"
+          },
+          "schema": [
+            {
+              "id": "id",
+              "displayName": "id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Status",
+              "displayName": "Status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Message",
+              "displayName": "Message",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Approved At",
+              "displayName": "Approved At",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "dateTime",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Approved By",
+              "displayName": "Approved By",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ]
+        },
+        "options": {
+          "typecast": true
+        }
+      },
+      "executeOnce": true,
+      "retryOnFail": true
+    },
+    {
+      "id": "11fba7e5-69e6-4e32-b1a8-ae3c3d0fa8d6",
+      "name": "Reply Approved",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        2420,
+        300
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { ok: true, status: 'approved', message: $('Check And Plan Action').first().json.message } }}",
+        "options": {
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Cache-Control",
+                "value": "no-store"
+              },
+              {
+                "name": "X-Robots-Tag",
+                "value": "noindex, nofollow"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "8ebcab66-e0f0-4fef-a140-10d5ecf3b4e3",
+      "name": "Update Status",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        1760,
+        460
+      ],
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "resource": "record",
+        "operation": "update",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Find Restaurant For Action').first().json.fields?.['Base ID'] || 'none' }}"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "Orders"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "matchingColumns": [
+            "id"
+          ],
+          "schema": [
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "id",
+              "id": "id",
+              "removed": false,
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "Status",
+              "id": "Status",
+              "removed": false,
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "Sent At",
+              "id": "Sent At",
+              "removed": false,
+              "required": false,
+              "type": "dateTime"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "Approved At",
+              "id": "Approved At",
+              "removed": false,
+              "required": false,
+              "type": "dateTime"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "Approved By",
+              "id": "Approved By",
+              "removed": false,
+              "required": false,
+              "type": "string"
+            }
+          ],
+          "value": {
+            "Approved At": "={{ $json.fields.Status === 'Draft' ? '' : ($('Get Order').first().json.fields['Approved At'] || '') }}",
+            "Approved By": "={{ $json.fields.Status === 'Draft' ? '' : ($('Get Order').first().json.fields['Approved By'] || '') }}",
+            "Sent At": "={{ $json.fields['Sent At'] || '' }}",
+            "Status": "={{ $json.fields.Status }}",
+            "id": "={{ $json.orderId }}"
+          }
+        },
+        "options": {
+          "typecast": true
+        }
+      },
+      "retryOnFail": true
+    },
+    {
+      "id": "b6986877-87e3-4132-8843-176f24b1b09a",
+      "name": "Reply Status",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        1980,
+        460
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { ok: true, status: $('Check And Plan Action').first().json.status } }}",
+        "options": {
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Cache-Control",
+                "value": "no-store"
+              },
+              {
+                "name": "X-Robots-Tag",
+                "value": "noindex, nofollow"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "a8e054ef-bdeb-4b9c-8c76-9deda4a96f91",
+      "name": "Reply Error",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        1760,
+        620
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { ok: false, error: $json.error } }}",
+        "options": {
+          "responseCode": "={{ $json.code || 400 }}",
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Cache-Control",
+                "value": "no-store"
+              },
+              {
+                "name": "X-Robots-Tag",
+                "value": "noindex, nofollow"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "9c5e9e0f-580e-45de-93ab-957a02944e81",
+      "name": "Sticky Note ea750220",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        192,
+        -96
+      ],
+      "parameters": {
+        "content": "## R1c – Orderer Form\nGET ?d=YYYY-MM-DD&t=<day token>: כל הזמנות היום, כרטיסייה לכל ספק. בלי טוקן נכון לתאריך: מסך ריק.\nPOST (מהדף): approve שומר כמויות סופיות ושורות ידניות ובונה את נוסח ההזמנה; reopen מחזיר לטיוטה; sent מסמן שנשלחה אחרי שהמזמין שלח בעצמו.\nהמערכת לא שולחת לספק.",
+        "color": 4,
+        "width": 384,
+        "height": 224
+      }
+    },
+    {
+      "id": "f41d0988-aac4-475c-a34f-8f27d4d1bab1",
+      "name": "Get Settings",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        340,
+        -160
+      ],
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Find Restaurant').first().json.fields?.['Base ID'] || 'none' }}"
+        },
+        "limit": 1,
+        "operation": "search",
+        "options": {},
+        "resource": "record",
+        "returnAll": false,
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "Settings"
+        }
+      },
+      "notes": "שורת ההגדרות של העסק (טבלת Settings).",
+      "retryOnFail": true,
+      "alwaysOutputData": true,
+      "executeOnce": true
+    },
+    {
+      "id": "771b08bd-a87c-4ac5-85bc-57c6aa7731b5",
+      "name": "Get Settings For Action",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        340,
+        560
+      ],
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Find Restaurant For Action').first().json.fields?.['Base ID'] || 'none' }}"
+        },
+        "limit": 1,
+        "operation": "search",
+        "options": {},
+        "resource": "record",
+        "returnAll": false,
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "Settings"
+        }
+      },
+      "notes": "שורת ההגדרות של העסק (טבלת Settings).",
+      "retryOnFail": true,
+      "alwaysOutputData": true,
+      "executeOnce": true
+    },
+    {
+      "id": "c8404bcc-d295-4ece-a31b-c4135636c208",
+      "name": "Find Restaurant",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        230,
+        -300
+      ],
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "base": {
+          "__rl": true,
+          "cachedResultName": "Kitchen Ordering – Directory",
+          "mode": "id",
+          "value": "YOUR_DIRECTORY_BASE_ID"
+        },
+        "filterByFormula": "=AND({Active}, {Code} = '{{ String($('Read Link').item.json.r ?? '').toLowerCase().replace(/[^a-z0-9-]/g, '') || 'none' }}')",
+        "limit": 1,
+        "operation": "search",
+        "options": {},
+        "resource": "record",
+        "returnAll": false,
+        "table": {
+          "__rl": true,
+          "cachedResultName": "Restaurants",
+          "mode": "id",
+          "value": "Restaurants"
+        }
+      },
+      "notes": "המסעדה לפי הקוד בקישור (Directory). אין מסעדה פעילה → Base ID ריק והבקשה נדחית.",
+      "retryOnFail": true,
+      "alwaysOutputData": true,
+      "executeOnce": true
+    },
+    {
+      "id": "b09aeaa0-0a47-484d-88c5-0d4b3bceba7b",
+      "name": "Find Restaurant For Action",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        230,
+        700
+      ],
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "base": {
+          "__rl": true,
+          "cachedResultName": "Kitchen Ordering – Directory",
+          "mode": "id",
+          "value": "YOUR_DIRECTORY_BASE_ID"
+        },
+        "filterByFormula": "=AND({Active}, {Code} = '{{ String($('Read Action').item.json.r ?? '').toLowerCase().replace(/[^a-z0-9-]/g, '') || 'none' }}')",
+        "limit": 1,
+        "operation": "search",
+        "options": {},
+        "resource": "record",
+        "returnAll": false,
+        "table": {
+          "__rl": true,
+          "cachedResultName": "Restaurants",
+          "mode": "id",
+          "value": "Restaurants"
+        }
+      },
+      "notes": "המסעדה לפי הקוד בקישור (Directory). אין מסעדה פעילה → Base ID ריק והבקשה נדחית.",
+      "retryOnFail": true,
+      "alwaysOutputData": true,
+      "executeOnce": true
+    }
+  ],
+  "connections": {
+    "Open Orders Page": {
+      "main": [
+        [
+          {
+            "node": "Read Link",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Read Action",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Day Orders": {
+      "main": [
+        [
+          {
+            "node": "Get Day Lines",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Day Lines": {
+      "main": [
+        [
+          {
+            "node": "Get Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Items": {
+      "main": [
+        [
+          {
+            "node": "Get Suppliers",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Suppliers": {
+      "main": [
+        [
+          {
+            "node": "Build Page Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Page Data": {
+      "main": [
+        [
+          {
+            "node": "Orders Page HTML",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Orders Page HTML": {
+      "main": [
+        [
+          {
+            "node": "Send Page",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Order": {
+      "main": [
+        [
+          {
+            "node": "Get Order Lines",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Order Lines": {
+      "main": [
+        [
+          {
+            "node": "Get Items For Action",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Items For Action": {
+      "main": [
+        [
+          {
+            "node": "Get Suppliers For Action",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Suppliers For Action": {
+      "main": [
+        [
+          {
+            "node": "Check And Plan Action",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check And Plan Action": {
+      "main": [
+        [
+          {
+            "node": "Route Action",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route Action": {
+      "main": [
+        [
+          {
+            "node": "Split Line Writes",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Update Status",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Reply Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split Line Writes": {
+      "main": [
+        [
+          {
+            "node": "Save Final Lines",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save Final Lines": {
+      "main": [
+        [
+          {
+            "node": "Approve Order",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Approve Order": {
+      "main": [
+        [
+          {
+            "node": "Reply Approved",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update Status": {
+      "main": [
+        [
+          {
+            "node": "Reply Status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Settings": {
+      "main": [
+        [
+          {
+            "node": "Get Day Orders",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Settings For Action": {
+      "main": [
+        [
+          {
+            "node": "Get Order",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Link": {
+      "main": [
+        [
+          {
+            "node": "Find Restaurant",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find Restaurant": {
+      "main": [
+        [
+          {
+            "node": "Get Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Action": {
+      "main": [
+        [
+          {
+            "node": "Find Restaurant For Action",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find Restaurant For Action": {
+      "main": [
+        [
+          {
+            "node": "Get Settings For Action",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {}
+}

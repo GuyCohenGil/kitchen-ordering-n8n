@@ -1,0 +1,267 @@
+=<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<title>קטלוג מוצע</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Heebo:wght@700;800&family=Assistant:wght@400;600;700&display=swap">
+<style>[hidden]{display:none!important}
+:root{--navy:#0B2153;--teal:#04858D;--teal-dark:#037A82;--coral:#F26B4F;--bg:#F7F5F2;--surface:#FFFFFF;--line:#E3E1DC;--ink:#0B2153;--muted:#5A6478;--warn-bg:#FDF0EC;--warn-ink:#9A3A24;--ok-bg:#E6F4EF;--ok-ink:#1E6B4F;--display:"Heebo","Arial",sans-serif;--body:"Assistant","Arial",sans-serif}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0A1327;--surface:#111D38;--line:#23304F;--ink:#EEF1F7;--muted:#A3ADC2;--warn-bg:#3A1F19;--warn-ink:#F6B7A6;--ok-bg:#12352B;--ok-ink:#9FE0C5;--teal-dark:#2BB3BB;color-scheme:dark} }
+:root[data-theme="dark"]{--bg:#0A1327;--surface:#111D38;--line:#23304F;--ink:#EEF1F7;--muted:#A3ADC2;--warn-bg:#3A1F19;--warn-ink:#F6B7A6;--ok-bg:#12352B;--ok-ink:#9FE0C5;--teal-dark:#2BB3BB;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--body);font-size:17px;line-height:1.5}
+.wrap{max-width:640px;margin:0 auto;padding:12px max(16px,env(safe-area-inset-left,0px)) 190px}
+h1{font-family:var(--display);margin:0;font-size:22px;font-weight:800;text-wrap:balance}
+button,input,select,textarea{font:inherit;color:inherit}
+:is(button,a,select,input,textarea,summary):focus-visible{outline:3px solid var(--coral);outline-offset:2px}
+.num{font-variant-numeric:tabular-nums}
+.top{display:grid;gap:6px;padding-block:6px 10px}
+.meta{color:var(--muted);font-size:14px}
+.notice{background:var(--warn-bg);color:var(--warn-ink);border-radius:12px;padding:10px 14px;font-size:15px;margin-block:10px}
+.notice.ok{background:var(--ok-bg);color:var(--ok-ink)}
+details.more{font-size:14px;color:var(--muted);margin-block:6px 12px}
+details.more summary{cursor:pointer;font-weight:600}
+details.more ul{margin:6px 0;padding-inline-start:18px}
+.sup{background:var(--surface);border:1px solid var(--line);border-radius:14px;margin-bottom:14px}
+.sup>summary{list-style:none;cursor:pointer;padding:12px 14px;display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.sup>summary::-webkit-details-marker{display:none}
+.sup>summary b{font-family:var(--display);font-size:19px}
+.sup>summary small{color:var(--muted);font-size:14px;white-space:nowrap}
+.sup.off>summary b{text-decoration:line-through;opacity:.6}
+.body{padding:0 14px 14px;display:grid;gap:10px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px 10px}
+.grid .wide{grid-column:1/-1}
+label.f{display:grid;gap:3px;font-size:13px;color:var(--muted);font-weight:600}
+input.v,select,textarea{width:100%;min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:8px 10px;font-size:17px;color:var(--ink)}
+textarea{min-height:70px;resize:vertical}
+input.v:disabled{opacity:.6}
+.bad{border-color:var(--coral)!important;background:var(--warn-bg)!important}
+.days{display:flex;flex-wrap:wrap;gap:6px}
+.days label{display:flex;gap:4px;align-items:center;border:1px solid var(--line);border-radius:999px;padding:4px 10px;font-size:15px;background:var(--bg);cursor:pointer}
+.days input{width:18px;height:18px}
+.check{display:flex;gap:8px;align-items:center;font-weight:600}
+.check input{width:24px;height:24px;flex:none}
+.note{font-size:14px;color:var(--warn-ink)}
+.note ul{margin:0;padding-inline-start:18px}
+.facts{color:var(--muted);font-size:14px}
+.item{border:1px solid var(--line);border-radius:12px;padding:10px 12px;display:grid;gap:8px;background:var(--bg)}
+.item.need{border-color:var(--coral)}
+.item.off{opacity:.55}
+.item.off .grid,.item.off .al{display:none}
+.item .head{display:flex;gap:8px;align-items:center}
+.item .head input.v{background:var(--surface)}
+.tag{font-size:13px;font-weight:700;padding:1px 8px;border-radius:999px;background:var(--ok-bg);color:var(--ok-ink);white-space:nowrap}
+.tag.w{background:var(--warn-bg);color:var(--warn-ink)}
+.al summary{font-size:14px;color:var(--muted);cursor:pointer}
+.bar{position:fixed;inset-inline:0;bottom:0;background:var(--surface);border-top:1px solid var(--line);padding:10px max(16px,env(safe-area-inset-left,0px)) calc(10px + env(safe-area-inset-bottom,0px))}
+.bar .in{max-width:640px;margin:0 auto;display:grid;gap:8px}
+.bar label{display:grid;gap:4px;font-size:14px;color:var(--muted);font-weight:600}
+.btn{min-height:52px;border-radius:12px;border:1px solid var(--teal-dark);background:var(--teal-dark);color:#fff;font-weight:700;font-size:18px;cursor:pointer}
+.btn:disabled{opacity:.55;cursor:default}
+#msg{font-size:15px;min-height:1em}
+</style>
+</head>
+<body>
+<main class="wrap" id="app"></main>
+<div class="bar" id="bar" hidden><div class="in">
+  <label>מי מאשר<select id="reviewer"></select></label>
+  <button class="btn" id="save" type="button">אישור והקמה</button>
+  <div id="msg" role="status" aria-live="polite"></div>
+</div></div>
+<script>
+const DATA = {{ $json.dataJson }};
+const DAYS = ['ראשון','שני','שלישי','רביעי','חמישי','שישי','שבת'];
+const CATS = ['ירקות ופירות','בשר ועוף','דגים','מוצרי חלב','יבשים','אחר'];
+const STORAGES = ['חדר ירקות','מקרר','מקפיא','מחסן יבש'];
+const BASE = ['ק"ג','ליטר','יחידה'];
+const app = document.getElementById('app');
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt = v => v == null || v === '' || !isFinite(v) ? '' : String(Math.round(v * 100) / 100);
+const num = s => { const t = String(s == null ? '' : s).trim().replace(',', '.'); return t === '' ? null : Number(t); };
+const opts = (list, cur, empty) => (empty ? '<option value="">' + empty + '</option>' : '') + list.map(x => '<option' + (x === cur ? ' selected' : '') + '>' + esc(x) + '</option>').join('');
+
+if (!DATA.ok) {
+  app.innerHTML = '<div class="top"><h1>הקישור לא תקין</h1><p>ייתכן שהקישור שונה או שהוחלף בהעלאה חדשה. פתחו את הקישור מההתראה האחרונה.</p></div>';
+} else {
+  const done = DATA.status === 'Approved';
+  const head = '<div class="top"><h1>קטלוג מוצע מהמסמכים</h1><div class="meta">' + esc(DATA.restaurant) +
+    (DATA.period ? ' · ' + esc(DATA.period) : '') + (DATA.docsRead != null ? ' · ' + esc(DATA.docsRead) + ' מסמכים' : '') + '</div></div>';
+  const more = DATA.batchNotes.length ? '<details class="more"><summary>מסמכים שדולגו והערות (' + DATA.batchNotes.length + ')</summary><ul>' +
+    DATA.batchNotes.map(n => '<li>' + esc(n) + '</li>').join('') + '</ul></details>' : '';
+  if (done) {
+    app.innerHTML = head + '<div class="notice ok">הקטלוג כבר אושר' + (DATA.approvedBy ? ' ע"י ' + esc(DATA.approvedBy) : '') + '. הספקים והפריטים נמצאים ב-Airtable.</div>' +
+      DATA.suppliers.map(s => '<div class="sup"><summary><b>' + esc(s.name) + '</b><small>' + (s.status === 'Approved' ? 'הוקם' : 'לא הוקם') + '</small></summary></div>').join('');
+  } else {
+    const itemRow = (it, si, ii) => {
+      const keep = !it.existing && it.total > 0;
+      const pack = it.packName && !BASE.includes(it.packName) ? it.packName : '';
+      const isPack = pack && it.countUnit === pack;
+      const unitSel = '<option value="">— לבחור —</option>' + BASE.map(u => '<option' + (u === it.countUnit ? ' selected' : '') + '>' + u + '</option>').join('') +
+        (pack ? '<option value="__pack"' + (isPack ? ' selected' : '') + '>' + esc(pack) + ' – סופרים ב' + esc(pack) + '</option>' : '');
+      const need = !it.countUnit;
+      const facts = [];
+      if (it.total != null && it.total > 0) facts.push('נקנה ' + fmt(it.total) + ' ' + esc(it.purchaseUnit || 'יח׳') + ' ב-' + it.deliveries + ' אספקות');
+      if (it.lastPrice != null) facts.push('מחיר אחרון ₪' + fmt(it.lastPrice));
+      return '<div class="item' + (keep ? '' : ' off') + (need ? ' need' : '') + '" data-s="' + si + '" data-i="' + ii + '">' +
+        '<div class="head"><label class="check"><input type="checkbox" data-keep' + (keep ? ' checked' : '') + ' aria-label="להקים ' + esc(it.name) + '"></label>' +
+        '<input class="v" data-name value="' + esc(it.name) + '" aria-label="שם הפריט">' +
+        (it.existing ? '<span class="tag">קיים</span>' : (need ? '<span class="tag w">חסרה יחידה</span>' : '')) + '</div>' +
+        (facts.length ? '<div class="facts">' + facts.join(' · ') + (it.existing ? ' · כבר קיים: ' + esc(it.existing) : '') + '</div>' : '') +
+        (it.notes.length ? '<div class="note"><ul>' + it.notes.map(n => '<li>' + esc(n) + '</li>').join('') + '</ul></div>' : '') +
+        '<div class="grid">' +
+          '<label class="f">מקום אחסון<select data-storage>' + opts(STORAGES, it.storage, '—') + '</select></label>' +
+          '<label class="f">סופרים ב<select data-unit>' + unitSel + '</select></label>' +
+          '<label class="f">שם אריזה מהספק<input class="v" data-pack value="' + esc(it.packName) + '"></label>' +
+          '<label class="f"><span>כמה <span data-ulabel></span> באריזה</span><input class="v num" inputmode="decimal" data-size value="' + esc(fmt(it.packSize)) + '"></label>' +
+          '<label class="f">צריכה יומית (הערכה)<input class="v num" inputmode="decimal" data-usage></label>' +
+          '<label class="f">מלאי ביטחון<input class="v num" inputmode="decimal" data-safety></label>' +
+        '</div>' +
+        '<details class="al"><summary>כתיבים שהעובדים יכולים לכתוב (' + it.aliases.length + ')</summary>' +
+        '<label class="f">שורה לכל כתיב<textarea data-aliases>' + esc(it.aliases.filter(a => a !== it.name).join('\n')) + '</textarea></label></details>' +
+      '</div>';
+    };
+    const supCard = (s, si) => {
+      const skip = !s.items.length;
+      const fields = s.existing
+        ? '<div class="notice ok">ספק קיים במערכת: ' + esc(s.existingName || s.name) + '. הפריטים שיסומנו יתווספו אליו.</div>'
+        : '<div class="grid">' +
+            '<label class="f wide">שם הספק<input class="v" data-sname value="' + esc(s.name) + '"></label>' +
+            '<label class="f">ח.פ<input class="v num" value="' + esc(s.taxId || 'לא נקרא') + '" disabled></label>' +
+            '<label class="f">קטגוריה<select data-cat>' + opts(CATS, s.category, '—') + '</select></label>' +
+            '<div class="f wide"><span class="f">ימי הזמנה' + (s.deliveryDays.length ? ' (הצעה לפי ימי האספקה: ' + esc(s.deliveryDays.join(', ')) + ')' : '') + '</span>' +
+              '<div class="days">' + DAYS.map(d => '<label><input type="checkbox" data-day value="' + d + '"' + (s.orderDays.includes(d) ? ' checked' : '') + '>' + d + '</label>').join('') + '</div></div>' +
+            '<label class="f">ימים עד אספקה<input class="v num" inputmode="numeric" data-lead value="' + esc(s.lead) + '"></label>' +
+            '<label class="f">שעת סגירה<input class="v num" inputmode="numeric" placeholder="14:00" data-cutoff></label>' +
+            '<label class="f">ערוץ הזמנה<select data-channel>' + opts(['WhatsApp','Email','Phone'], '', '—') + '</select></label>' +
+            '<label class="f">טלפון<input class="v num" inputmode="tel" data-phone></label>' +
+          '</div>';
+      return '<details class="sup' + (skip ? ' off' : '') + '" data-s="' + si + '"' + (si < 2 ? ' open' : '') + '>' +
+        '<summary><b>' + esc(s.name) + '</b><small data-count></small></summary><div class="body">' +
+        (s.notes.length ? '<div class="note"><ul>' + s.notes.map(n => '<li>' + esc(n) + '</li>').join('') + '</ul></div>' : '') +
+        '<label class="check"><input type="checkbox" data-skip' + (skip ? ' checked' : '') + '>' + (s.existing ? 'לא להוסיף פריטים לספק הזה' : 'לא להקים את הספק') + '</label>' +
+        fields + s.items.map((it, ii) => itemRow(it, si, ii)).join('') + '</div></details>';
+    };
+    app.innerHTML = head +
+      '<div class="notice">הצריכה היומית היא הערכה מכמות הקניות בתקופה, בלי שינויי מלאי. אחרי כמה שבועות של ספירות המערכת תציע תיקון. רק מה שמסומן יוקם.</div>' +
+      more + DATA.suppliers.map(supCard).join('');
+
+    // per item: usage is kept in purchase packs so a unit change converts it
+    const rows = [...app.querySelectorAll('.item')];
+    const st = new Map();
+    const q = (el, a) => el.querySelector('[' + a + ']');
+    const isPackUnit = el => q(el, 'data-unit').value === '__pack';
+    const unitName = el => isPackUnit(el) ? (q(el, 'data-pack').value.trim() || 'אריזה') : q(el, 'data-unit').value;
+    const sizeOf = el => isPackUnit(el) ? 1 : num(q(el, 'data-size').value);
+    function render(el) {
+      const s = st.get(el);
+      const size = sizeOf(el);
+      q(el, 'data-ulabel').textContent = unitName(el) || 'יחידות';
+      const sz = q(el, 'data-size');
+      sz.disabled = isPackUnit(el);
+      if (isPackUnit(el)) sz.value = '1';
+      const usage = s.packs == null || !(size > 0) ? null : s.packs * size;
+      if (!s.usageEdited) q(el, 'data-usage').value = fmt(usage);
+      if (!s.safetyEdited) q(el, 'data-safety').value = q(el, 'data-usage').value;
+    }
+    rows.forEach(el => {
+      const it = DATA.suppliers[el.dataset.s].items[el.dataset.i];
+      st.set(el, { packs: it.dailyUsage == null ? null : it.dailyUsage / (it.packSize > 0 ? it.packSize : 1), usageEdited: false, safetyEdited: false });
+      render(el);
+    });
+    function count(card) {
+      const its = [...card.querySelectorAll('.item')];
+      card.querySelector('[data-count]').textContent = its.length ? its.filter(x => q(x, 'data-keep').checked).length + ' מתוך ' + its.length + ' להקמה' : 'אין פריטים';
+    }
+    document.querySelectorAll('.sup').forEach(count);
+    app.addEventListener('input', e => {
+      const el = e.target.closest('.item');
+      if (!el) return;
+      const s = st.get(el);
+      if (e.target.matches('[data-usage]')) {
+        s.usageEdited = true;
+        const u = num(e.target.value), size = sizeOf(el);
+        s.packs = u == null || !isFinite(u) ? null : (size > 0 ? u / size : null);
+        if (!s.safetyEdited) q(el, 'data-safety').value = e.target.value;
+      } else if (e.target.matches('[data-safety]')) s.safetyEdited = true;
+      else if (e.target.matches('[data-size]')) { s.usageEdited = false; render(el); }
+      else if (e.target.matches('[data-pack]')) render(el);
+    });
+    app.addEventListener('change', e => {
+      const card = e.target.closest('.sup');
+      if (e.target.matches('[data-skip]')) { card.classList.toggle('off', e.target.checked); return; }
+      const el = e.target.closest('.item');
+      if (!el) return;
+      if (e.target.matches('[data-keep]')) { el.classList.toggle('off', !e.target.checked); count(card); }
+      if (e.target.matches('[data-unit]')) {
+        const s = st.get(el);
+        if (!isPackUnit(el)) { const sz = q(el, 'data-size'); if (sz.disabled || sz.value === '1') sz.value = ''; }
+        s.usageEdited = false;
+        el.classList.toggle('need', !q(el, 'data-unit').value);
+        render(el);
+      }
+    });
+
+    const bar = document.getElementById('bar'); bar.hidden = false;
+    const rv = document.getElementById('reviewer');
+    let saved = ''; try { saved = localStorage.getItem('pilot_reviewer') || ''; } catch (e) {}
+    rv.innerHTML = '<option value="">— בחרו —</option>' + DATA.reviewers.map(r => '<option' + (r === saved ? ' selected' : '') + '>' + esc(r) + '</option>').join('');
+    const msg = document.getElementById('msg'); const btn = document.getElementById('save');
+    btn.addEventListener('click', async () => {
+      msg.textContent = '';
+      app.querySelectorAll('.bad').forEach(x => x.classList.remove('bad'));
+      let bad = null;
+      const mark = (inp, cond) => { if (cond) { inp.classList.add('bad'); if (!bad) bad = inp; } };
+      const suppliers = [...app.querySelectorAll('.sup')].map(card => {
+        const s = DATA.suppliers[card.dataset.s];
+        const skip = q(card, 'data-skip').checked;
+        const val = a => { const x = q(card, a); return x ? x.value : ''; };
+        const out = { id: s.id, skip, name: s.existing ? s.name : val('data-sname').trim(), category: val('data-cat'),
+          orderDays: [...card.querySelectorAll('[data-day]:checked')].map(x => x.value), lead: val('data-lead'),
+          cutoff: val('data-cutoff').trim(), channel: val('data-channel'), phone: val('data-phone').trim(), items: [] };
+        if (skip) return out;
+        if (!s.existing) {
+          mark(q(card, 'data-sname'), !out.name);
+          mark(q(card, 'data-cutoff'), out.cutoff && !/^\d{1,2}:\d{2}$/.test(out.cutoff));
+          const ld = num(out.lead); mark(q(card, 'data-lead'), out.lead !== '' && !(Number.isInteger(ld) && ld >= 0 && ld <= 14));
+        }
+        out.items = [...card.querySelectorAll('.item')].map(el => {
+          const it = s.items[el.dataset.i];
+          const keep = q(el, 'data-keep').checked;
+          const r = { key: it.key, keep, name: q(el, 'data-name').value.trim(), aliases: q(el, 'data-aliases').value,
+            storage: q(el, 'data-storage').value, countUnit: unitName(el), packName: q(el, 'data-pack').value.trim(),
+            packSize: isPackUnit(el) ? '1' : q(el, 'data-size').value.trim(), dailyUsage: q(el, 'data-usage').value.trim(), safetyStock: q(el, 'data-safety').value.trim() };
+          if (!keep) return r;
+          if (!r.name || !q(el, 'data-unit').value || !(num(r.packSize) > 0)) card.open = true;
+          mark(q(el, 'data-name'), !r.name);
+          mark(q(el, 'data-unit'), !q(el, 'data-unit').value);
+          mark(q(el, 'data-size'), !(num(r.packSize) > 0));
+          ['data-usage', 'data-safety'].forEach(a => { const n = num(q(el, a).value); mark(q(el, a), n != null && !(n >= 0)); });
+          return r;
+        });
+        return out;
+      });
+      if (bad) { msg.textContent = 'יש שדות חסרים או לא תקינים (מסומנים).'; bad.focus(); return; }
+      if (!rv.value) { msg.textContent = 'בחרו מי מאשר.'; rv.focus(); return; }
+      try { localStorage.setItem('pilot_reviewer', rv.value); } catch (e) {}
+      btn.disabled = true; msg.textContent = 'מקים ספקים ופריטים…';
+      try {
+        const res = await fetch(location.pathname, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ t: DATA.t, b: DATA.b, reviewer: rv.value, suppliers }) });
+        const j = await res.json().catch(() => ({ ok: false, error: 'תשובה לא צפויה מהשרת (' + res.status + ').' }));
+        if (!j.ok) throw new Error(j.error || 'שגיאה');
+        btn.hidden = true; rv.disabled = true;
+        app.querySelectorAll('input,select,textarea').forEach(x => { x.disabled = true; });
+        app.insertAdjacentHTML('afterbegin', '<div class="notice ok">' + esc(j.message || 'נשמר.') + '</div>');
+        msg.textContent = j.message || 'נשמר.';
+        window.scrollTo(0, 0);
+      } catch (err) { msg.textContent = err.message; btn.disabled = false; }
+    });
+  }
+}
+</script>
+</body>
+</html>

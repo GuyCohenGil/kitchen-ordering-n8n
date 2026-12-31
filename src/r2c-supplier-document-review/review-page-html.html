@@ -1,0 +1,234 @@
+=<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<title>בדיקת מסמך ספק</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Heebo:wght@700;800&family=Assistant:wght@400;600;700&display=swap">
+<style>[hidden]{display:none!important}
+:root{--navy:#0B2153;--teal:#04858D;--teal-dark:#037A82;--coral:#F26B4F;--bg:#F7F5F2;--surface:#FFFFFF;--line:#E3E1DC;--ink:#0B2153;--muted:#5A6478;--chip:#E8F3F3;--warn-bg:#FDF0EC;--warn-ink:#9A3A24;--ok-bg:#E6F4EF;--ok-ink:#1E6B4F;--display:"Heebo","Arial",sans-serif;--body:"Assistant","Arial",sans-serif}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0A1327;--surface:#111D38;--line:#23304F;--ink:#EEF1F7;--muted:#A3ADC2;--chip:#0F2E3A;--warn-bg:#3A1F19;--warn-ink:#F6B7A6;--ok-bg:#12352B;--ok-ink:#9FE0C5;--teal-dark:#2BB3BB;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0A1327;--surface:#111D38;--line:#23304F;--ink:#EEF1F7;--muted:#A3ADC2;--chip:#0F2E3A;--warn-bg:#3A1F19;--warn-ink:#F6B7A6;--ok-bg:#12352B;--ok-ink:#9FE0C5;--teal-dark:#2BB3BB;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--body);font-size:17px;line-height:1.5}
+.wrap{max-width:560px;margin:0 auto;padding:12px max(16px,env(safe-area-inset-left,0px)) 130px}
+h1,h2{font-family:var(--display);margin:0;text-wrap:balance}
+h1{font-size:22px;font-weight:800} h2{font-size:18px;font-weight:700;margin:18px 0 8px}
+button,input,select,textarea{font:inherit;color:inherit}
+:is(button,a,select,input,textarea):focus-visible{outline:3px solid var(--coral);outline-offset:2px}
+.num{font-variant-numeric:tabular-nums}
+.top{display:grid;gap:6px;padding-block:6px 10px}
+.meta{color:var(--muted);font-size:14px;display:flex;flex-wrap:wrap;gap:4px 12px}
+.status{display:inline-block;width:fit-content;font-size:14px;font-weight:700;padding:2px 10px;border-radius:999px;background:var(--warn-bg);color:var(--warn-ink)}
+.status.done{background:var(--ok-bg);color:var(--ok-ink)}
+.notice{background:var(--warn-bg);color:var(--warn-ink);border-radius:12px;padding:10px 14px;font-size:15px;margin-block:10px}
+.notice ul{margin:4px 0 0;padding-inline-start:20px}
+.ok{background:var(--ok-bg);color:var(--ok-ink)}
+.shot{display:block;background:var(--surface);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.shot img{display:block;width:100%;height:auto;max-height:70vh;object-fit:contain;background:#fff}
+.shot span{display:block;padding:8px 12px;font-size:14px;color:var(--teal-dark);font-weight:600}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px 14px;display:grid;gap:10px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+label{display:grid;gap:4px;font-size:14px;color:var(--muted);font-weight:600}
+input,select,textarea{width:100%;min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:8px 10px;font-size:17px;color:var(--ink)}
+input.bad{border-color:var(--coral);background:var(--warn-bg)}
+.line{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px 14px;display:grid;gap:8px;margin-bottom:10px}
+.line.removed{opacity:.5}
+.line-head{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.line-head b{font-size:16px}
+.line-head small{color:var(--muted);font-size:13px}
+.tags{display:flex;flex-wrap:wrap;gap:6px}
+.ordered{display:block;font-size:14px;color:var(--muted);margin-top:4px}
+.ordered.off{color:var(--warn-ink);font-weight:700}
+.cost{display:block;font-size:14px;color:var(--warn-ink);font-weight:700}
+.order-ref{font-size:14px;color:var(--muted);margin:0 0 8px}
+.tag{font-size:13px;font-weight:700;padding:1px 8px;border-radius:999px;background:var(--warn-bg);color:var(--warn-ink)}
+.check{display:flex;gap:8px;align-items:center;font-weight:400;color:var(--ink);font-size:15px}
+.check input{width:22px;min-height:22px;height:22px}
+.link{border:0;background:none;color:var(--teal-dark);font-weight:600;padding:0;min-height:36px;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+.sums{font-size:15px;display:grid;gap:4px}
+.sums div{display:flex;justify-content:space-between;gap:8px}
+.sums .x{color:var(--warn-ink);font-weight:700} .sums .v{color:var(--ok-ink)}
+.bar{position:fixed;inset-inline:0;bottom:0;background:var(--surface);border-top:1px solid var(--line);padding:10px max(16px,env(safe-area-inset-left,0px)) calc(10px + env(safe-area-inset-bottom,0px))}
+.bar .in{max-width:560px;margin:0 auto;display:grid;gap:8px}
+.btns{display:grid;grid-template-columns:2fr 1fr;gap:8px}
+.btn{min-height:52px;border-radius:12px;border:1px solid var(--line);background:var(--surface);font-weight:700;font-size:18px;cursor:pointer}
+.btn.primary{background:var(--teal-dark);border-color:var(--teal-dark);color:#fff}
+.btn.danger{background:var(--warn-ink);border-color:var(--warn-ink);color:var(--surface)}
+.btn:disabled{opacity:.55;cursor:default}
+#msg{font-size:15px;min-height:1em}
+</style>
+</head>
+<body>
+<main class="wrap" id="app"></main>
+<div class="bar" id="bar" hidden><div class="in">
+  <label>מי מאשר<select id="reviewer"></select></label>
+  <div id="rejectBox" hidden><label>סיבת הדחייה<textarea id="reason" rows="2" maxlength="300"></textarea></label></div>
+  <div class="btns"><button class="btn primary" id="approve" type="button">אישור</button><button class="btn" id="reject" type="button">דחייה</button><button class="btn" id="cancelReject" type="button" hidden>ביטול דחייה</button></div>
+  <div id="msg" role="status" aria-live="polite"></div>
+</div></div>
+<script>
+const DATA = {{ $json.dataJson }};
+const TYPES = [['Tax Invoice','חשבונית מס'],['Delivery Note','תעודת משלוח'],['Receipt','קבלה'],['Tax Invoice Receipt','חשבונית מס/קבלה'],['Credit Note','תעודת זיכוי'],['Other','אחר']];
+const STATUS_HE = {'Needs Review':'ממתין לבדיקה','Duplicate':'נראה כפול','Approved':'אושר','Auto Approved':'אושר אוטומטית','Rejected':'נדחה','Exported':'יוצא'};
+const ISSUE_HE = {'Unknown item':'פריט לא מזוהה','Line sum mismatch':'חשבון השורה לא מסתדר','Price suspect':'מחיר חשוד','Price up':'מחיר עלה','Price down':'מחיר ירד','Low confidence':'ערך חסר','Qty vs order':'כמות שונה מההזמנה','Shortage':'חוסר בקבלה','Billed > received':'חויב יותר ממה שהתקבל','Billed not received':'חויב ולא התקבל'};
+const MATCH_HE = {'Not Billed':'עוד לא חויבה','Billed':'חויבה','Billed Twice':'חויבה פעמיים','Matched':'מתאימה לתעודות','Partial':'יש הפרשים מהתעודות','Missing Notes':'חסרות תעודות במערכת','No Notes':'ספק בלי תעודות, הושוותה להזמנה','Credit Applied':'הזיכוי הותאם','Credit Unmatched':'הזיכוי לא הותאם'};
+const app = document.getElementById('app');
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const n = v => { if (v === '' || v == null) return null; const x = Number(String(v).replace(/[₪,\s]/g, '')); return isFinite(x) ? x : null; };
+const money = v => v == null ? '–' : '₪' + v.toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+const plain = v => String(Math.round(v * 100) / 100);
+const fmtDate = s => s ? String(s).slice(8, 10) + '/' + String(s).slice(5, 7) + '/' + String(s).slice(0, 4) : '';
+
+if (!DATA.ok) {
+  app.innerHTML = '<div class="top"><h1>הקישור לא תקין</h1><p>ייתכן שהמסמך נמחק או שהקישור שונה. פתחו את הקישור מההתראה האחרונה.</p></div>';
+} else {
+  const inv = DATA.inv;
+  const state = { lines: DATA.lines.map(l => Object.assign({ remove: false, alias: false, origItem: l.itemId }, l)), added: 0 };
+  const supOptions = sel => '<option value="">— בחרו ספק —</option>' + DATA.suppliers.map(s => '<option value="' + esc(s.id) + '"' + (s.id === sel ? ' selected' : '') + '>' + esc(s.name) + '</option>').join('');
+  const itemOptions = (supId, sel) => '<option value="">— לא מקושר —</option>' + DATA.items.filter(i => !supId || i.supplierId === supId).map(i => '<option value="' + esc(i.id) + '"' + (i.id === sel ? ' selected' : '') + '>' + esc(i.name) + '</option>').join('');
+  const ro = !DATA.editable;
+  const dis = ro ? ' disabled' : '';
+
+  // R2d: on a delivery note the reviewer can fix what actually arrived (empty = as printed). Not a reading correction.
+  const isNote = () => (document.getElementById('docType') ? document.getElementById('docType').value : inv.docType) === 'Delivery Note';
+  function lineHtml(l, idx) {
+    const tags = (l.issues || []).map(i => '<span class="tag">' + esc(ISSUE_HE[i] || i) + '</span>').join('');
+    const isNew = !l.id;
+    return '<div class="line' + (l.remove ? ' removed' : '') + '" data-i="' + idx + '">' +
+      '<div class="line-head"><b>' + (isNew ? 'שורה חדשה' : l.lineNo + '. ' + esc(l.description || '?')) + '</b>' + (l.itemCode ? '<small>קוד ' + esc(l.itemCode) + '</small>' : '') + '</div>' +
+      (tags ? '<div class="tags">' + tags + '</div>' : '') +
+      (isNew ? '<label>תיאור<input data-f="description" value="' + esc(l.description) + '"' + dis + '></label>' : '') +
+      '<label>פריט במערכת<select data-f="itemId"' + dis + '>' + itemOptions(document.getElementById('supplier') ? document.getElementById('supplier').value : inv.supplierId, l.itemId) + '</select></label>' +
+      (!isNew && l.description ? '<label class="check" data-alias' + (l.itemId && l.itemId !== l.origItem ? '' : ' hidden') + '><input type="checkbox" data-f="alias"' + (l.alias ? ' checked' : '') + dis + '>לזכור את "' + esc(l.description) + '" כשם של הפריט</label>' : '') +
+      '<div class="grid"><label>כמות<input class="num" inputmode="decimal" data-f="qty" value="' + esc(l.qty ?? '') + '"' + dis + '></label>' +
+      '<label>יחידה<input data-f="unit" value="' + esc(l.unit) + '"' + dis + '></label>' +
+      '<label>מחיר ליחידה<input class="num" inputmode="decimal" data-f="unitPrice" value="' + esc(l.unitPrice ?? '') + '"' + dis + '></label>' +
+      '<label>סה"כ שורה<input class="num" inputmode="decimal" data-f="lineTotal" value="' + esc(l.lineTotal ?? '') + '"' + dis + '></label></div>' +
+      (isNote() ? '<label>התקבל בפועל (ריק = כמו בתעודה)<input class="num" inputmode="decimal" data-f="receivedQty" value="' + esc(l.receivedQty ?? '') + '"' + dis + '></label>' : '') +
+      (l.doorNote ? '<small class="ordered off">נכתב בדלת: ' + esc(l.doorNote) + '</small>' : '') +
+      (l.ordered ? '<small class="ordered' + ((l.issues || []).includes('Qty vs order') ? ' off' : '') + '">הוזמן: ' + esc(l.ordered) + '</small>' : '') +
+      (l.lastUnitPrice != null && (l.issues || []).includes('Price suspect') ? '<small class="cost">עלות נוכחית ' + plain(l.lastUnitPrice) + ' ₪ ל' + esc(l.countUnit || 'יחידה') + '</small>'
+        : l.lastUnitPrice != null && (l.issues || []).some(i => i === 'Price up' || i === 'Price down') ? '<small class="meta">מחיר קודם: ' + money(l.lastUnitPrice) + '</small>' : '') +
+      (l.discountPct ? '<small class="meta">הנחה ' + Math.round(l.discountPct * 100) + '%</small>' : '') +
+      (ro ? '' : '<button class="link" type="button" data-remove>' + (l.remove ? 'ביטול מחיקה' : 'מחיקת השורה') + '</button>') +
+      '</div>';
+  }
+
+  app.innerHTML =
+    '<div class="top"><h1>' + esc(inv.name) + '</h1>' +
+    '<span class="status' + (ro ? ' done' : '') + '">' + esc(STATUS_HE[DATA.status] || DATA.status) + '</span>' +
+    '<div class="meta"><span>נשלח ע"י ' + esc(inv.sentBy || '–') + '</span>' + (inv.reviewedBy ? '<span>נבדק ע"י ' + esc(inv.reviewedBy) + '</span>' : '') + (inv.exportedAt ? '<span>יוצא ' + fmtDate(inv.exportedAt) + '</span>' : '') + '</div></div>' +
+    (inv.orderName ? '<div class="order-ref">הושווה להזמנה: <b>' + esc(inv.orderName) + '</b></div>' : '') +
+    (inv.deliveryNoteNumbersRead || inv.coversCount || inv.matchIssues.length || (inv.matchStatus && inv.docType !== 'Credit Note')
+      ? '<div class="order-ref">' + (inv.deliveryNoteNumbersRead ? 'תעודות משלוח בחשבונית: <b>' + esc(inv.deliveryNoteNumbersRead) + '</b><br>' : '') +
+        (inv.coversCount ? 'מכסה ' + inv.coversCount + ' תעודות משלוח במערכת<br>' : '') +
+        (inv.matchStatus ? 'התאמה: <b>' + esc(MATCH_HE[inv.matchStatus] || inv.matchStatus) + '</b>' : '') +
+        (inv.matchIssues.length ? '<ul>' + inv.matchIssues.map(i => '<li>' + esc(i) + '</li>').join('') + '</ul>' : '') + '</div>' : '') +
+    (inv.docType === 'Credit Note' ? '<div class="order-ref">תקופת הזיכוי: <b>' + esc(inv.creditPeriodRead || 'לא מודפסת (62 יום אחורה)') + '</b><br>' +
+      (inv.creditedCount ? 'זיכתה ' + inv.creditedCount + ' בקשות זיכוי' : 'עוד לא הותאמה לבקשות זיכוי') + (inv.matchStatus ? ' (' + esc(MATCH_HE[inv.matchStatus] || inv.matchStatus) + ')' : '') + '</div>' : '') +
+    (inv.issues.length ? '<div class="notice"><b>מה המערכת מצאה</b><ul>' + inv.issues.map(i => '<li>' + esc(i) + '</li>').join('') + '</ul></div>' : '') +
+    (inv.imageUrl ? (inv.imageIsPdf ? '<a class="shot" href="' + esc(inv.imageUrl) + '" target="_blank" rel="noopener"><span>פתיחת ה-PDF</span></a>'
+      : '<a class="shot" href="' + esc(inv.imageUrl) + '" target="_blank" rel="noopener"><img src="' + esc(inv.imageUrl) + '" alt="צילום המסמך"><span>הגדלה</span></a>') : '<div class="notice">אין צילום שמור.</div>') +
+    '<h2>פרטי המסמך</h2><div class="card">' +
+    '<label>ספק' + (inv.supplierNameRead ? ' (נקרא: ' + esc(inv.supplierNameRead) + (inv.taxIdRead ? ', ' + esc(inv.taxIdRead) : '') + ')' : '') + '<select id="supplier"' + dis + '>' + supOptions(inv.supplierId) + '</select></label>' +
+    '<div class="grid"><label>סוג<select id="docType"' + dis + '>' + TYPES.map(t => '<option value="' + t[0] + '"' + (t[0] === inv.docType ? ' selected' : '') + '>' + t[1] + '</option>').join('') + '</select></label>' +
+    '<label>מספר<input id="docNumber" value="' + esc(inv.docNumber) + '"' + dis + '></label></div>' +
+    '<label>תאריך<input type="date" id="docDate" value="' + esc(inv.docDate) + '"' + dis + '></label></div>' +
+    '<h2>שורות</h2><div id="lines"></div>' + (ro ? '' : '<button class="link" type="button" id="addLine">+ הוספת שורה שלא נקראה</button>') +
+    '<h2>סכומים</h2><div class="card"><div class="grid">' +
+    '<label>לפני מע"מ<input class="num" inputmode="decimal" id="subtotal" value="' + esc(inv.subtotal ?? '') + '"' + dis + '></label>' +
+    '<label>מע"מ<input class="num" inputmode="decimal" id="vat" value="' + esc(inv.vat ?? '') + '"' + dis + '></label></div>' +
+    '<label>סה"כ לתשלום<input class="num" inputmode="decimal" id="total" value="' + esc(inv.total ?? '') + '"' + dis + '></label>' +
+    '<div class="sums" id="sums"></div></div>';
+
+  const linesEl = document.getElementById('lines');
+  const renderLines = () => { linesEl.innerHTML = state.lines.map(lineHtml).join(''); recalc(); };
+  const val = id => document.getElementById(id).value;
+
+  function recalc() {
+    let sum = 0, all = true;
+    linesEl.querySelectorAll('.line').forEach(el => {
+      const l = state.lines[Number(el.dataset.i)];
+      const q = n(l.qty), p = n(l.unitPrice), t = n(l.lineTotal);
+      const bad = !l.remove && q != null && p != null && t != null && Math.abs(q * p * (1 - (l.discountPct || 0)) - t) > Math.max(0.1, Math.abs(t) * 0.005);
+      el.querySelector('[data-f="lineTotal"]').classList.toggle('bad', bad);
+      if (!l.remove) { if (t == null) all = false; else sum += t; }
+    });
+    const sub = n(val('subtotal')), vat = n(val('vat')), tot = n(val('total'));
+    const rows = [];
+    if (state.lines.some(l => !l.remove && n(l.lineTotal) != null)) rows.push(['סכום השורות', money(Math.round(sum * 100) / 100), all && sub != null ? Math.abs(sum - sub) <= Math.max(1, sub * 0.002) : null]);
+    if (sub != null && vat != null) rows.push(['מע"מ ' + Math.round(DATA.vatRate * 100) + '% מהסכום', money(Math.round(sub * DATA.vatRate * 100) / 100), Math.abs(sub * DATA.vatRate - vat) <= Math.max(0.5, vat * 0.005)]);
+    if (sub != null && vat != null && tot != null) rows.push(['לפני מע"מ + מע"מ', money(Math.round((sub + vat) * 100) / 100), Math.abs(sub + vat - tot) <= 0.5]);
+    document.getElementById('sums').innerHTML = rows.map(r => '<div><span>' + r[0] + '</span><span class="num ' + (r[2] === false ? 'x' : r[2] ? 'v' : '') + '">' + r[1] + (r[2] === false ? ' ✗' : r[2] ? ' ✓' : '') + '</span></div>').join('');
+  }
+
+  renderLines();
+  if (!ro) {
+    linesEl.addEventListener('input', e => {
+      const box = e.target.closest('.line'); if (!box) return;
+      const l = state.lines[Number(box.dataset.i)]; const f = e.target.dataset.f; if (!f) return;
+      l[f] = e.target.type === 'checkbox' ? e.target.checked : e.target.value;
+      if (f === 'itemId') { const a = box.querySelector('[data-alias]'); if (a) a.hidden = !(l.itemId && l.itemId !== l.origItem); }
+      recalc();
+    });
+    linesEl.addEventListener('click', e => {
+      if (!e.target.matches('[data-remove]')) return;
+      const l = state.lines[Number(e.target.closest('.line').dataset.i)];
+      if (!l.id) state.lines.splice(state.lines.indexOf(l), 1); else l.remove = !l.remove;
+      renderLines();
+    });
+    document.getElementById('addLine').addEventListener('click', () => { state.lines.push({ id: '', description: '', itemId: '', qty: '', unit: '', unitPrice: '', lineTotal: '', issues: [], remove: false }); renderLines(); });
+    document.getElementById('supplier').addEventListener('change', renderLines);
+    document.getElementById('docType').addEventListener('change', renderLines);
+    ['subtotal', 'vat', 'total'].forEach(id => document.getElementById(id).addEventListener('input', recalc));
+
+    const bar = document.getElementById('bar'); bar.hidden = false;
+    const rv = document.getElementById('reviewer');
+    let saved = ''; try { saved = localStorage.getItem('pilot_reviewer') || ''; } catch (e) {}
+    rv.innerHTML = '<option value="">— בחרו —</option>' + DATA.reviewers.map(r => '<option' + (r === saved ? ' selected' : '') + '>' + esc(r) + '</option>').join('');
+    const msg = document.getElementById('msg');
+    const approveBtn = document.getElementById('approve'), rejectBtn = document.getElementById('reject'), cancelBtn = document.getElementById('cancelReject');
+    const rejectBox = document.getElementById('rejectBox'), reasonEl = document.getElementById('reason');
+
+    // While the reason box is open, approve is hidden: the only choices are reject or cancel, so a reason can never go out with an approval.
+    function rejectMode(on) {
+      rejectBox.hidden = !on; approveBtn.hidden = on; cancelBtn.hidden = !on;
+      rejectBtn.textContent = on ? 'דחיית המסמך' : 'דחייה'; rejectBtn.classList.toggle('danger', on);
+      msg.textContent = on ? 'כתבו סיבה ולחצו על דחיית המסמך.' : '';
+      if (on) reasonEl.focus();
+    }
+
+    async function send(action) {
+      msg.className = ''; msg.textContent = '';
+      if (!rv.value) { msg.textContent = 'בחרו מי מאשר.'; rv.focus(); return; }
+      const reason = action === 'reject' ? reasonEl.value.trim() : '';
+      if (action === 'reject' && !reason) { msg.textContent = 'כתבו סיבה לדחייה.'; reasonEl.focus(); return; }
+      try { localStorage.setItem('pilot_reviewer', rv.value); } catch (e) {}
+      approveBtn.disabled = rejectBtn.disabled = cancelBtn.disabled = true; msg.textContent = 'שומר…';
+      const body = { id: DATA.id, t: DATA.t, action, reviewer: rv.value, reason,
+        header: { supplierId: val('supplier'), docType: val('docType'), docNumber: val('docNumber'), docDate: val('docDate'), subtotal: val('subtotal'), vat: val('vat'), total: val('total') },
+        lines: state.lines.map(l => ({ id: l.id || '', itemId: l.itemId || '', description: l.description || '', qty: l.qty, receivedQty: l.receivedQty ?? '', unit: l.unit, unitPrice: l.unitPrice, lineTotal: l.lineTotal, alias: !!l.alias, remove: !!l.remove })) };
+      try {
+        const r = await fetch(location.pathname, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+        const j = await r.json().catch(() => ({ ok: false, error: 'תשובה לא צפויה מהשרת (' + r.status + ').' }));
+        if (!j.ok) throw new Error(j.error || 'שגיאה');
+        msg.textContent = j.message || 'נשמר.';
+        bar.querySelector('.btns').hidden = true; rv.disabled = true; reasonEl.disabled = true;
+        app.querySelectorAll('input,select,textarea,button').forEach(x => { x.disabled = true; });
+        app.querySelector('.status').textContent = STATUS_HE[j.status] || j.status; app.querySelector('.status').classList.add('done');
+      } catch (err) {
+        msg.textContent = err.message; approveBtn.disabled = rejectBtn.disabled = cancelBtn.disabled = false;
+      }
+    }
+    approveBtn.addEventListener('click', () => { if (rejectBox.hidden) send('approve'); });
+    rejectBtn.addEventListener('click', () => { if (rejectBox.hidden) rejectMode(true); else send('reject'); });
+    cancelBtn.addEventListener('click', () => rejectMode(false));
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,1626 @@
+{
+  "name": "R2a - Supplier Document Reader",
+  "nodes": [
+    {
+      "id": "0fde7132-b278-48a1-a990-be195fdd4e60",
+      "name": "Upload Document",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.6,
+      "position": [
+        0,
+        200
+      ],
+      "parameters": {
+        "authentication": "n8nUserAuth",
+        "formTitle": "העלאת מסמך ספק",
+        "formDescription": "חשבונית מס, תעודת משלוח או קבלה. צילום ישר, כל הדף בתמונה, בלי צל. עד 3.5MB.",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "קוד מסעדה",
+              "fieldName": "restaurant",
+              "fieldType": "text",
+              "placeholder": "pilot",
+              "requiredField": true
+            },
+            {
+              "acceptFileTypes": ".jpg,.jpeg,.png,.webp,.pdf",
+              "fieldLabel": "מסמך",
+              "fieldName": "document",
+              "fieldType": "file",
+              "multipleFiles": false,
+              "requiredField": true
+            }
+          ]
+        },
+        "responseMode": "onReceived",
+        "options": {
+          "path": "pilot-supplier-doc",
+          "buttonLabel": "שליחה",
+          "appendAttribution": false,
+          "respondWithOptions": {
+            "values": {
+              "respondWith": "text",
+              "formSubmittedText": "התקבל. המסמך נקרא ונבדק, התוצאה תופיע בטבלת Invoices תוך דקה."
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "d89c9fbd-fb30-48fc-80d0-ddadd2f5fcf7",
+      "name": "Prepare Document",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "// Takes the file from the form or from R1a (WhatsApp), keeps it as binary 'data'\n// and adds a base64 copy for the Airtable attachment upload.\nconst item = $input.first();\nconst keys = Object.keys(item.binary || {});\nif (!keys.length) throw new Error('No file received');\nconst key = keys[0];\nconst bin = item.binary[key];\nconst buf = await this.helpers.getBinaryDataBuffer(0, key);\nconst j = item.json || {};\n// WhatsApp media can arrive as application/octet-stream: use the type Meta reported\nconst rawMime = String(bin.mimeType || '').toLowerCase();\nconst mime = (rawMime && rawMime !== 'application/octet-stream' ? rawMime : String(j.mimeType || rawMime)).toLowerCase().split(';')[0].trim();\nconst isPdf = mime === 'application/pdf';\nconst isImage = /^image\\/(jpeg|png|webp|gif)$/.test(mime);\nif (mime !== rawMime) bin.mimeType = mime;\nconst fromForm = j.submittedAt !== undefined || j.formMode !== undefined;\nconst user = j.user || {};\nconst MAX = Math.floor(3.7 * 1024 * 1024); // Claude image limit and Airtable upload limit (5MB after base64)\nreturn [{\n  json: {\n    source: j.source || (fromForm ? 'Upload' : 'WhatsApp'),\n    restaurant: String(j.restaurant || '').trim().toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 40),\n    sentBy: String(j.sentBy || user.firstName || (fromForm ? 'טופס העלאה' : '')).slice(0, 80),\n    caption: String(j.caption || '').trim().slice(0, 500), // R2d: WhatsApp caption (\"חסר ארגז...\"), applied by the model\n    receivedAt: j.receivedAt || new Date().toISOString(),\n    fileName: String(j.fileName || bin.fileName || ('document.' + (isPdf ? 'pdf' : 'jpg'))).slice(0, 120),\n    mimeType: mime,\n    kind: isPdf ? 'pdf' : (isImage ? 'image' : 'other'),\n    sizeBytes: buf.length,\n    tooBig: buf.length > MAX,\n    fileB64: buf.toString('base64'),\n  },\n  binary: { data: bin },\n}];\n"
+      }
+    },
+    {
+      "id": "1f9fd210-a414-42b6-9c4a-ee335ee5e736",
+      "name": "From WhatsApp",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        400
+      ],
+      "parameters": {
+        "inputSource": "passthrough"
+      }
+    },
+    {
+      "id": "750a382b-3ccc-46c0-9c43-37f107e0abd1",
+      "name": "Can Read?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        480,
+        300
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "leftValue": "={{ $json.kind }}",
+              "operator": {
+                "type": "string",
+                "operation": "notEquals"
+              },
+              "rightValue": "other"
+            },
+            {
+              "leftValue": "={{ $json.tooBig }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "false",
+                "singleValue": true
+              },
+              "rightValue": ""
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "32872ab5-c250-4d44-af6e-afdc814971b4",
+      "name": "PDF?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        720,
+        200
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "leftValue": "={{ $json.kind }}",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              },
+              "rightValue": "pdf"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "c3a1af7f-9b20-426e-8dee-c53a585fbb2f",
+      "name": "Read PDF",
+      "type": "@n8n/n8n-nodes-langchain.anthropic",
+      "typeVersion": 1,
+      "position": [
+        960,
+        100
+      ],
+      "parameters": {
+        "resource": "document",
+        "operation": "analyze",
+        "modelId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "claude-sonnet-5-5"
+        },
+        "text": "=You read photos and scans of supplier documents from Israeli food businesses: tax invoices (חשבונית מס), delivery notes (תעודת משלוח), receipts (קבלה), tax invoice receipts (חשבונית מס/קבלה) and credit notes (תעודת זיכוי / חשבונית זיכוי). Text is mostly Hebrew, right to left.\n\nYour only job is to transcribe what is printed. Do not calculate, correct, complete or guess anything. If a value is printed but cut off, blurred or you are not sure of it, put null and add the field name to unreadable_fields. If a value is simply not printed on this document (for example prices on a delivery note), put null and do NOT list it in unreadable_fields. Copy numbers exactly as printed (no rounding). Copy Hebrew text exactly as printed.\n\nReturn ONLY one JSON object, no other text, in this exact shape:\n{\n  \"is_supplier_document\": true,\n  \"doc_type\": \"tax_invoice | delivery_note | receipt | tax_invoice_receipt | credit_note | other\",\n  \"supplier_name\": \"name of the business that issued the document (the seller, not the customer)\",\n  \"supplier_tax_id\": \"the seller's ח.פ / ע.מ / עוסק מורשה number, digits only\",\n  \"doc_number\": \"the document number as printed\",\n  \"doc_date\": \"YYYY-MM-DD\",\n  \"lines\": [\n    { \"description\": \"item name as printed\", \"item_code\": \"supplier item code or null\", \"qty\": 0, \"unit\": \"ק\\\"ג / יח' / ארגז / ליטר as printed or null\", \"unit_price\": 0, \"discount_pct\": null, \"line_total\": 0, \"received_qty\": null, \"door_note\": null }\n  ],\n  \"document_discount\": null,\n  \"subtotal\": null,\n  \"vat_rate\": null,\n  \"vat\": null,\n  \"total\": null,\n  \"prices_include_vat\": false,\n  \"delivery_note_numbers\": [],\n  \"credit_period\": null,\n  \"caption_applied\": false,\n  \"unreadable_fields\": [],\n  \"notes\": \"\"\n}\n\nRules:\n- subtotal = the printed amount before VAT (סה\"כ לפני מע\"מ / סכום חייב). vat = the printed VAT amount (מע\"מ). total = the printed amount to pay including VAT (סה\"כ לתשלום).\n- prices_include_vat = true only if the line prices on the document already include VAT.\n- One entry in lines per printed item row, in order. Do not merge or split rows. Skip rows that are only headings, deposits text or notes.\n- discount_pct is a per-line discount percent if printed, else null. document_discount is a discount amount for the whole document if printed, else null.\n- If the image is not a supplier document, set is_supplier_document to false and leave the rest null or empty.\n- Dates printed as DD/MM/YY or DD/MM/YYYY are day first. Convert to YYYY-MM-DD.\n- notes: anything unusual in one short sentence (handwritten changes, stamp over numbers, two documents in one photo), else \"\".\n- credit_note: a credit document from the supplier (תעודת זיכוי, חשבונית זיכוי). Copy quantities and amounts as printed, including a minus sign if printed.\n- delivery_note_numbers: only on a tax invoice. The delivery note numbers printed on it (תעודות משלוח, ת. משלוח מס׳), each exactly as printed, as an array of strings. None printed: [].\n- credit_period: only on a credit note. The period or dates the credit refers to, exactly as printed (for example \"11/2026\" or \"01/11/26-15/11/26\"). Not printed: null.\n- received_qty and door_note: only on a delivery note. When a line has a handwritten correction (crossed out, \"חסר\", \"הוחזר\", a corrected number), received_qty = the quantity that arrived as written by hand, and door_note = the handwritten text as written. A line without a correction: both null. qty stays the printed quantity.\n\nMessage sent with the photo by the person who received the goods (WhatsApp caption, may be empty): {{ JSON.stringify(String($('Prepare Document').first().json.caption || '')) }}\n- If the message is empty, set caption_applied to false and ignore it.\n- Otherwise, on a delivery note, apply it to the lines it names: \"חסר 2 ארגזים עגבניות\" means the tomatoes line got 2 less, so received_qty = qty - 2 and door_note = the message. \"חסר ארגז מלפפונים\" without a number means 1. \"הוחזר\" (returned) works the same way. This subtraction is the only calculation you may do.\n- Set caption_applied to true only if you are sure which line(s) the message refers to and applied it. If not sure, change nothing and set caption_applied to false.\n- The message never changes printed values (qty, prices, totals, numbers, dates).\n",
+        "inputType": "binary",
+        "binaryPropertyName": "data",
+        "simplify": true,
+        "options": {
+          "maxTokens": 4096
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "edfee341-96d9-426f-b3f7-9a7ee8be24ad",
+      "name": "Read Image",
+      "type": "@n8n/n8n-nodes-langchain.anthropic",
+      "typeVersion": 1,
+      "position": [
+        960,
+        260
+      ],
+      "parameters": {
+        "resource": "image",
+        "operation": "analyze",
+        "modelId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "claude-sonnet-5-5"
+        },
+        "text": "=You read photos and scans of supplier documents from Israeli food businesses: tax invoices (חשבונית מס), delivery notes (תעודת משלוח), receipts (קבלה), tax invoice receipts (חשבונית מס/קבלה) and credit notes (תעודת זיכוי / חשבונית זיכוי). Text is mostly Hebrew, right to left.\n\nYour only job is to transcribe what is printed. Do not calculate, correct, complete or guess anything. If a value is printed but cut off, blurred or you are not sure of it, put null and add the field name to unreadable_fields. If a value is simply not printed on this document (for example prices on a delivery note), put null and do NOT list it in unreadable_fields. Copy numbers exactly as printed (no rounding). Copy Hebrew text exactly as printed.\n\nReturn ONLY one JSON object, no other text, in this exact shape:\n{\n  \"is_supplier_document\": true,\n  \"doc_type\": \"tax_invoice | delivery_note | receipt | tax_invoice_receipt | credit_note | other\",\n  \"supplier_name\": \"name of the business that issued the document (the seller, not the customer)\",\n  \"supplier_tax_id\": \"the seller's ח.פ / ע.מ / עוסק מורשה number, digits only\",\n  \"doc_number\": \"the document number as printed\",\n  \"doc_date\": \"YYYY-MM-DD\",\n  \"lines\": [\n    { \"description\": \"item name as printed\", \"item_code\": \"supplier item code or null\", \"qty\": 0, \"unit\": \"ק\\\"ג / יח' / ארגז / ליטר as printed or null\", \"unit_price\": 0, \"discount_pct\": null, \"line_total\": 0, \"received_qty\": null, \"door_note\": null }\n  ],\n  \"document_discount\": null,\n  \"subtotal\": null,\n  \"vat_rate\": null,\n  \"vat\": null,\n  \"total\": null,\n  \"prices_include_vat\": false,\n  \"delivery_note_numbers\": [],\n  \"credit_period\": null,\n  \"caption_applied\": false,\n  \"unreadable_fields\": [],\n  \"notes\": \"\"\n}\n\nRules:\n- subtotal = the printed amount before VAT (סה\"כ לפני מע\"מ / סכום חייב). vat = the printed VAT amount (מע\"מ). total = the printed amount to pay including VAT (סה\"כ לתשלום).\n- prices_include_vat = true only if the line prices on the document already include VAT.\n- One entry in lines per printed item row, in order. Do not merge or split rows. Skip rows that are only headings, deposits text or notes.\n- discount_pct is a per-line discount percent if printed, else null. document_discount is a discount amount for the whole document if printed, else null.\n- If the image is not a supplier document, set is_supplier_document to false and leave the rest null or empty.\n- Dates printed as DD/MM/YY or DD/MM/YYYY are day first. Convert to YYYY-MM-DD.\n- notes: anything unusual in one short sentence (handwritten changes, stamp over numbers, two documents in one photo), else \"\".\n- credit_note: a credit document from the supplier (תעודת זיכוי, חשבונית זיכוי). Copy quantities and amounts as printed, including a minus sign if printed.\n- delivery_note_numbers: only on a tax invoice. The delivery note numbers printed on it (תעודות משלוח, ת. משלוח מס׳), each exactly as printed, as an array of strings. None printed: [].\n- credit_period: only on a credit note. The period or dates the credit refers to, exactly as printed (for example \"11/2026\" or \"01/11/26-15/11/26\"). Not printed: null.\n- received_qty and door_note: only on a delivery note. When a line has a handwritten correction (crossed out, \"חסר\", \"הוחזר\", a corrected number), received_qty = the quantity that arrived as written by hand, and door_note = the handwritten text as written. A line without a correction: both null. qty stays the printed quantity.\n\nMessage sent with the photo by the person who received the goods (WhatsApp caption, may be empty): {{ JSON.stringify(String($('Prepare Document').first().json.caption || '')) }}\n- If the message is empty, set caption_applied to false and ignore it.\n- Otherwise, on a delivery note, apply it to the lines it names: \"חסר 2 ארגזים עגבניות\" means the tomatoes line got 2 less, so received_qty = qty - 2 and door_note = the message. \"חסר ארגז מלפפונים\" without a number means 1. \"הוחזר\" (returned) works the same way. This subtraction is the only calculation you may do.\n- Set caption_applied to true only if you are sure which line(s) the message refers to and applied it. If not sure, change nothing and set caption_applied to false.\n- The message never changes printed values (qty, prices, totals, numbers, dates).\n",
+        "inputType": "binary",
+        "binaryPropertyName": "data",
+        "simplify": true,
+        "options": {
+          "maxTokens": 4096
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "e2cd3f65-be94-4fde-b688-363d2e6da1fe",
+      "name": "Not Readable",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        720,
+        420
+      ],
+      "parameters": {
+        "mode": "manual",
+        "includeOtherFields": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "nr1",
+              "name": "error",
+              "type": "string",
+              "value": "={{ $json.tooBig ? 'הקובץ גדול מדי (' + Math.round($json.sizeBytes / 1048576 * 10) / 10 + 'MB). לשלוח צילום קטן יותר.' : 'סוג קובץ לא נתמך (' + $json.mimeType + '). רק תמונה או PDF.' }}"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "0912a99f-0016-4ab8-ba15-5218b130e66f",
+      "name": "Get Suppliers",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        1200,
+        300
+      ],
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "resource": "record",
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Find Restaurant').first().json.fields?.['Base ID'] || 'none' }}"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "Suppliers"
+        },
+        "returnAll": true,
+        "options": {
+          "fields": [
+            "Supplier",
+            "Tax ID",
+            "Invoice Mode",
+            "Category"
+          ]
+        }
+      },
+      "executeOnce": true,
+      "retryOnFail": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "ff84f56f-e030-4c75-8a0f-a0a26cbe623d",
+      "name": "Get Items",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        1440,
+        300
+      ],
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "resource": "record",
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Find Restaurant').first().json.fields?.['Base ID'] || 'none' }}"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "Items"
+        },
+        "returnAll": true,
+        "options": {
+          "fields": [
+            "Item",
+            "Aliases",
+            "Supplier",
+            "Last Unit Price",
+            "Pack Size",
+            "Pack Name",
+            "Count Unit",
+            "Current Cost",
+            "Price Mode"
+          ]
+        }
+      },
+      "executeOnce": true,
+      "retryOnFail": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "3797fd70-e482-42be-8590-e504d8247730",
+      "name": "Get Invoice Keys",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        1680,
+        300
+      ],
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "resource": "record",
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Find Restaurant').first().json.fields?.['Base ID'] || 'none' }}"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "Invoices"
+        },
+        "filterByFormula": "AND({Dedupe Key} != '', {Status} != 'Rejected')",
+        "returnAll": true,
+        "options": {
+          "fields": [
+            "Dedupe Key",
+            "Doc Type",
+            "Status",
+            "Supplier",
+            "Doc Date"
+          ]
+        }
+      },
+      "executeOnce": true,
+      "retryOnFail": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "f6afff18-c322-4d47-96e1-6dd3288afc1c",
+      "name": "Check Document",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1920,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "// R2a – validation of a supplier document read by the model. Price check = readingCheck (price_core.js, 25/11).\n// R2d (16/12): credit notes, Received Qty / Door Note, WhatsApp caption, invoice vs order only for suppliers without delivery notes.\n// Pure logic: no n8n globals. The Code node wraps checkDocument().\n// Rule: the model only reads. Every number is re-checked here; anything that\n// does not add up becomes an Issue and sends the document to a person.\n\nconst VAT_RATE = 0.18;          // Israel VAT since 01/2025. Change here if it changes.\n// Price: only a reading sanity check against Items.Current Cost (R6), see PC.readingCheck below.\n// A normal price increase is R6's job and does not stop Auto Approved.\nconst MAX_AGE_DAYS = 120;       // older documents are suspicious (old photo re-sent)\n\nconst DOC_TYPES = {\n  tax_invoice: 'Tax Invoice', delivery_note: 'Delivery Note', receipt: 'Receipt',\n  tax_invoice_receipt: 'Tax Invoice Receipt', credit_note: 'Credit Note', other: 'Other',\n};\nconst DOC_TYPES_HE = {\n  'Tax Invoice': 'חשבונית מס', 'Delivery Note': 'תעודת משלוח', Receipt: 'קבלה',\n  'Tax Invoice Receipt': 'חשבונית מס/קבלה', 'Credit Note': 'תעודת זיכוי', Other: 'מסמך',\n};\n\nfunction norm(s) {\n  return String(s || '').replace(/[֑-ׇ]/g, '').replace(/[\"'״׳.,:;\\-–_()/\\\\]/g, ' ').replace(/\\s+/g, ' ').trim().toLowerCase();\n}\nfunction digits(s) { return String(s == null ? '' : s).replace(/\\D/g, ''); }\nfunction num(v) {\n  if (v === null || v === undefined || v === '') return null;\n  if (typeof v === 'number') return isFinite(v) ? v : null;\n  let s = String(v).replace(/[₪\\s]/g, '');\n  if (/^-?[\\d,]+\\.\\d+$/.test(s) || /^-?\\d{1,3}(,\\d{3})+$/.test(s)) s = s.replace(/,/g, '');\n  else s = s.replace(',', '.');\n  const n = Number(s.replace(/[^\\d.\\-]/g, ''));\n  return s && isFinite(n) ? n : null;\n}\nfunction round2(n) { return Math.round(n * 100) / 100; }\nfunction near(a, b, tol) { return Math.abs(a - b) <= tol; }\nfunction fmt(n) { return n == null ? '–' : '₪' + Number(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }\n\n// Israeli 9-digit business/ID number check digit (same algorithm for ח.פ and ע.מ).\nfunction validTaxId(d) {\n  if (!/^\\d{5,9}$/.test(d)) return false;\n  const s = d.padStart(9, '0');\n  let sum = 0;\n  for (let i = 0; i < 9; i++) {\n    let n = Number(s[i]) * ((i % 2) + 1);\n    if (n > 9) n -= 9;\n    sum += n;\n  }\n  return sum % 10 === 0;\n}\n\nfunction modelText(j) {\n  if (!j) return '';\n  if (typeof j === 'string') return j;\n  if (Array.isArray(j.content)) return j.content.map(c => (c && c.text) || '').join('\\n');\n  if (typeof j.content === 'string') return j.content;\n  if (typeof j.text === 'string') return j.text;\n  if (typeof j.output === 'string') return j.output;\n  if (Array.isArray(j.output)) return j.output.map(c => (c && (c.text || (c.content && modelText(c)))) || '').join('\\n');\n  if (j.message && j.message.content) return modelText(j.message);\n  return '';\n}\nfunction parseModel(text) {\n  const t = String(text || '').replace(/```(?:json)?/gi, '');\n  const a = t.indexOf('{');\n  const b = t.lastIndexOf('}');\n  if (a < 0 || b <= a) return null;\n  try { return JSON.parse(t.slice(a, b + 1)); } catch (e) { return null; }\n}\n\nfunction makeToken() {\n  const abc = 'abcdefghijkmnpqrstuvwxyz23456789';\n  let t = '';\n  for (let i = 0; i < 24; i++) t += abc[Math.floor(Math.random() * abc.length)];\n  return t;\n}\n\n// ---- from price_core.js (R6, test_price.js). Copied verbatim; kept in its own scope because\n// norm() and fmt() there differ from the ones above. Only readingCheck is used here. ----\nconst PC = (function () {\nconst VOLATILE_CATEGORIES = ['ירקות ופירות', 'דגים'];\n\nfunction norm(s) {\n  return String(s == null ? '' : s)\n    .replace(/[״“”\"]/g, '\"')\n    .replace(/[׳’‘']/g, \"'\")\n    .replace(/\\s+/g, ' ')\n    .trim();\n}\n\nconst BASE_UNITS = [\n  { re: /^(ק\"ג|קג|ק'ג|קילו|קילוגרם|kg)$/i, base: 'ק\"ג', mult: 1 },\n  { re: /^(גרם|גר'|גר|ג'|g)$/i, base: 'ק\"ג', mult: 0.001 },\n  { re: /^(ליטר|ל'|ל|lt|l)$/i, base: 'ליטר', mult: 1 },\n  { re: /^(מ\"ל|מל|ml)$/i, base: 'ליטר', mult: 0.001 },\n  { re: /^(יחידה|יחידות|יח'|יח|unit|pcs)$/i, base: 'יחידה', mult: 1 },\n];\n\nconst PACK_WORDS = {\n  'ארגז': 'ארגז', 'ארגזים': 'ארגז',\n  'קרטון': 'קרטון', 'קרטונים': 'קרטון', \"קרט'\": 'קרטון', 'קרט': 'קרטון',\n  'שק': 'שק', 'שקים': 'שק',\n  'חבילה': 'חבילה', 'חבילות': 'חבילה',\n  'מגש': 'מגש', 'מגשים': 'מגש',\n  'פח': 'פח', 'פחים': 'פח',\n  'בקבוק': 'בקבוק', 'בקבוקים': 'בקבוק',\n};\n\nfunction baseUnit(word) {\n  const w = norm(word);\n  for (const u of BASE_UNITS) if (u.re.test(w)) return { base: u.base, mult: u.mult };\n  return null;\n}\n\nfunction packWord(word) {\n  const w = norm(word);\n  return PACK_WORDS[w] || null;\n}\n\n// \"ק\"ג\" -> {base}; \"שק 10 ק\"ג\" -> {pack:'שק', size:10, base}; \"4X5 ליטר\" -> {size:20, base}; \"ארגז\" -> {pack}\nfunction parseUnit(text) {\n  const t = norm(text);\n  if (!t) return { empty: true };\n  const b = baseUnit(t);\n  if (b) return { base: b.base, size: b.mult };\n  const p = packWord(t);\n  if (p) return { pack: p };\n  // optional pack word, then \"AxB\" or \"N\", then base unit\n  const m = t.match(/^(?:(\\S+)\\s+)?(\\d+(?:\\.\\d+)?)\\s*(?:[xX×*]\\s*(\\d+(?:\\.\\d+)?))?\\s*(\\S+)$/);\n  if (m) {\n    const pw = m[1] ? packWord(m[1]) : null;\n    if (m[1] && !pw) return { unknown: t };\n    const bu = baseUnit(m[4]);\n    if (!bu) return { unknown: t };\n    const size = (m[3] ? Number(m[2]) * Number(m[3]) : Number(m[2])) * bu.mult;\n    return { pack: pw || null, size, base: bu.base };\n  }\n  return { unknown: t };\n}\n\n// How many count units are in ONE document unit. Returns {factor} or {factor:null, reason}.\nfunction unitFactor(unitText, item) {\n  const countUnit = norm(item.countUnit);\n  const countBase = baseUnit(countUnit);\n  const countIsPack = !countBase && !!packWord(countUnit);\n  const packName = packWord(item.packName) || norm(item.packName) || null;\n  const packSize = Number(item.packSize) > 0 ? Number(item.packSize) : null;\n  const u = parseUnit(unitText);\n\n  if (u.empty) {\n    if (!packSize || packSize === 1) return { factor: 1, note: 'בלי יחידה במסמך, הונח ' + countUnit };\n    return { factor: null, reason: 'אין יחידה במסמך, ולא ברור אם המחיר ל' + countUnit + ' או ל' + (item.packName || 'אריזה') };\n  }\n  if (u.unknown) return { factor: null, reason: 'יחידה לא מוכרת: ' + u.unknown };\n\n  // base unit in the document (kg, gram, liter, unit), possibly with an embedded size\n  if (u.base && !u.pack) {\n    if (countBase && countBase.base === u.base) return { factor: u.size / countBase.mult };\n    return { factor: null, reason: 'יחידה ' + norm(unitText) + ' לא מתאימה ליחידת הספירה ' + countUnit };\n  }\n  // pack with embedded size, e.g. \"שק 10 ק\"ג\"\n  if (u.pack && u.size) {\n    if (countBase && countBase.base === u.base) return { factor: u.size / countBase.mult };\n    if (countIsPack && packWord(countUnit) === u.pack) return { factor: 1 };\n    return { factor: null, reason: 'אריזה ' + norm(unitText) + ' לא מתאימה ליחידת הספירה ' + countUnit };\n  }\n  // pack word only, e.g. \"ארגז\"\n  if (u.pack) {\n    if (countIsPack && packWord(countUnit) === u.pack) return { factor: 1 };\n    if (packName && packWord(packName) === u.pack && packSize) return { factor: packSize };\n    return { factor: null, reason: 'המחיר ל' + u.pack + ' בלי גודל אריזה ידוע (Pack Size)' };\n  }\n  return { factor: null, reason: 'יחידה לא מוכרת: ' + norm(unitText) };\n}\n\nfunction round(n, d) {\n  const f = Math.pow(10, d == null ? 2 : d);\n  return Math.round(n * f) / f;\n}\n\n// Effective price per document unit, after discount. null when the line has no price.\nfunction effectivePrice(line) {\n  const qty = Number(line.qty);\n  const total = Number(line.lineTotal);\n  if (qty > 0 && total > 0) return total / qty;\n  const up = Number(line.unitPrice);\n  if (!(up > 0)) return null;\n  const disc = Number(line.discountPct) || 0; // fraction, 0.1 = 10%\n  return up * (1 - (disc > 1 ? disc / 100 : disc));\n}\n\nfunction priceMode(item) {\n  if (item.priceMode === 'Fixed' || item.priceMode === 'Volatile') return item.priceMode;\n  return VOLATILE_CATEGORIES.includes(item.supplierCategory) ? 'Volatile' : 'Fixed';\n}\n\nfunction fmt(n) {\n  return (Math.round(n * 100) / 100).toString();\n}\n\n// Used by R2a before approval. Not a price control: only catches prices so far from the current cost that\n// the document was probably misread (decimal point, price per box read as per kg). Normal increases are R6's job.\n// Returns null when there is nothing to compare, otherwise {suspect, ratio, paid, ref, note}.\nconst READING_LIMITS = { Fixed: 1.5, Volatile: 2 };\n\nfunction readingCheck(line, item) {\n  const ref = Number(item.currentCost);\n  if (!(ref > 0)) return null;\n  const eff = effectivePrice(line);\n  if (eff == null) return null;\n  const f = unitFactor(line.unit, item);\n  if (!f.factor) return null;\n  const paid = eff / f.factor;\n  const ratio = paid / ref;\n  const lim = READING_LIMITS[priceMode(item)];\n  const suspect = ratio > lim || ratio < 1 / lim;\n  return {\n    suspect, ratio: round(ratio, 2), paid: round(paid, 4), ref: round(ref, 4),\n    note: suspect ? 'מחיר חשוד, אולי טעות קריאה: ' + fmt(paid) + ' ₪/' + norm(item.countUnit) + ' מול ' + fmt(ref) + ' בעלות הנוכחית (פי ' + round(ratio, 2) + ')' : null,\n  };\n}\n\nreturn { readingCheck, priceMode };\n})();\n\nfunction selName(v) { return v && typeof v === 'object' ? v.name : (v || ''); }\n\nfunction parseDate(s) {\n  const m = String(s || '').match(/^(\\d{4})-(\\d{2})-(\\d{2})$/);\n  if (!m) return null;\n  const d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]));\n  return d.getUTCMonth() === +m[2] - 1 ? d : null;\n}\n\n// R2d: a supplier works with delivery notes if it has an approved delivery note in the last 60 days.\n// Then its tax invoices are not compared to the order here (R2d compares them to the notes).\nconst NOTES_WINDOW_DAYS = 60;\nfunction supplierUsesNotes(supplierId, docRecs, now) {\n  return (docRecs || []).some(r => {\n    const f = r.fields || {};\n    const d = parseDate(String(f['Doc Date'] || '').slice(0, 10));\n    const age = d ? (now - d) / 86400000 : null;\n    return (f.Supplier || []).includes(supplierId) && selName(f['Doc Type']) === 'Delivery Note' &&\n      ['Approved', 'Auto Approved', 'Exported'].includes(selName(f.Status)) && age != null && age >= -1.5 && age <= NOTES_WINDOW_DAYS;\n  });\n}\n// delivery_note_numbers from the model (array or text) -> \"0045, 0046\"\nfunction docNumbersText(v) {\n  const arr = Array.isArray(v) ? v : (v == null ? [] : String(v).split(/[\\s,;|]+/));\n  return Array.from(new Set(arr.map(x => String(x == null ? '' : x).trim()).filter(Boolean))).join(', ');\n}\nfunction escHtml(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }\n\n// input: { source, sentBy, receivedAt, fileName }\n// raw: model node output json (or error json)\n// suppliers / items: Airtable records [{id, fields}]\n// existingKeys: Dedupe Keys already in Invoices (not Rejected)\n// orderRecs / orderLineRecs: approved or sent orders of the last 30 days and their lines\n// docRecs: Invoices with Doc Type, Status, Supplier, Doc Date (for supplierUsesNotes)\n// input.caption: WhatsApp caption sent with the photo (the model applies it to the lines)\nfunction checkDocument(input, raw, supplierRecs, itemRecs, existingKeys, nowIso, orderRecs, orderLineRecs, docRecs) {\n  const now = nowIso ? new Date(nowIso) : new Date();\n  const issues = [];\n  let checksRun = 0;\n  let checksOk = 0;\n  function check(ok, msg) { checksRun++; if (ok) checksOk++; else if (msg) issues.push(msg); return ok; }\n\n  const modelError = raw && raw.error ? String(raw.error.message || raw.error).slice(0, 200) : '';\n  const text = modelText(raw);\n  const doc = modelError ? null : parseModel(text);\n\n  const base = {\n    source: input.source || 'Upload', sentBy: input.sentBy || '', receivedAt: input.receivedAt || now.toISOString(),\n    token: makeToken(), rawJson: (text || modelError || '').slice(0, 90000),\n  };\n\n  if (!doc) {\n    const why = modelError ? 'הקריאה האוטומטית נכשלה: ' + modelError : 'לא הצלחתי לקרוא את המסמך (התשובה לא הייתה JSON תקין).';\n    return Object.assign(base, {\n      status: 'Needs Review', needsPerson: true, docType: 'Other', invoiceName: 'מסמך לא נקרא ' + now.toISOString().slice(0, 16).replace('T', ' '),\n      supplierId: null, supplierName: '', supplierNameRead: '', taxIdRead: '', docNumber: '', docDate: null,\n      clean: false, subtotal: null, vat: null, total: null, confidence: 0, issues: [why], issuesText: why, dedupeKey: '',\n      lines: [], priceUpdates: [], summary: why, orderId: null, orderName: '',\n      deliveryNoteNumbersRead: '', creditPeriodRead: '', usesNotes: false, shortages: [], shortageAlert: '',\n    });\n  }\n\n  const docType = DOC_TYPES[String(doc.doc_type || '').toLowerCase()] || 'Other';\n  const isDelivery = docType === 'Delivery Note';\n  const isReceipt = docType === 'Receipt';\n  const isCredit = docType === 'Credit Note';\n  // Credit notes are stored with positive quantities and amounts (some print them with a minus).\n  const pos = v => { const n = num(v); return n == null ? null : (isCredit ? Math.abs(n) : n); };\n\n  if (doc.is_supplier_document === false) issues.push('לא נראה כמו מסמך ספק. לבדוק שזו התמונה הנכונה.');\n  // A delivery note without prices: empty price fields are 'not printed', not 'unreadable'.\n  const noPrices = isDelivery && num(doc.total) == null && num(doc.subtotal) == null;\n  const unreadable = (Array.isArray(doc.unreadable_fields) ? doc.unreadable_fields : [])\n    .filter(f => f && !(noPrices && /price|total|vat|subtotal|discount/i.test(String(f))));\n  if (unreadable.length) issues.push('שדות שלא נקראו בבירור: ' + unreadable.join(', '));\n\n  // ---- supplier ----\n  const nameRead = String(doc.supplier_name || '').trim();\n  const taxRead = digits(doc.supplier_tax_id);\n  if (taxRead) check(validTaxId(taxRead), 'מספר העוסק שנקרא (' + taxRead + ') לא תקין. כנראה טעות קריאה.');\n  const suppliers = supplierRecs.map(r => ({\n    id: r.id, name: r.fields.Supplier || '', tax: digits(r.fields['Tax ID']), category: selName(r.fields.Category),\n    mode: r.fields['Invoice Mode'] || 'Review', key: norm(r.fields.Supplier),\n  }));\n  let supplier = taxRead ? suppliers.find(s => s.tax && s.tax === taxRead) : null;\n  let matchedBy = supplier ? 'tax' : '';\n  if (!supplier && nameRead) {\n    const n = norm(nameRead);\n    const cands = suppliers.filter(s => s.key && (n.includes(s.key) || s.key.includes(n)));\n    if (cands.length === 1) { supplier = cands[0]; matchedBy = 'name'; }\n  }\n  if (!check(!!supplier, 'ספק לא מזוהה: \"' + (nameRead || '?') + '\"' + (taxRead ? ' (' + taxRead + ')' : '') + '. להוסיף לטבלת Suppliers או לתקן.')) {\n    // nothing\n  } else if (matchedBy === 'name') {\n    if (supplier.tax && taxRead && supplier.tax !== taxRead) issues.push('מספר העוסק במסמך (' + taxRead + ') שונה מהרשום לספק ' + supplier.name + ' (' + supplier.tax + ').');\n    else if (!supplier.tax) issues.push('לספק ' + supplier.name + ' אין מספר עוסק במערכת. לאשר שזה הספק ולהוסיף Tax ID.');\n  }\n\n  // ---- header fields ----\n  const docNumber = String(doc.doc_number == null ? '' : doc.doc_number).trim();\n  check(!!docNumber, 'חסר מספר מסמך.');\n  const date = parseDate(doc.doc_date);\n  if (check(!!date, 'תאריך המסמך לא נקרא.')) {\n    const ageDays = (now - date) / 86400000;\n    check(ageDays > -1.5, 'תאריך המסמך בעתיד (' + doc.doc_date + ').');\n    check(ageDays < MAX_AGE_DAYS, 'המסמך ישן מ-' + MAX_AGE_DAYS + ' יום (' + doc.doc_date + '). אולי נשלח שוב בטעות.');\n  }\n\n  const subtotal = pos(doc.subtotal);\n  const vat = pos(doc.vat);\n  const total = pos(doc.total);\n  const docDiscount = num(doc.document_discount) || 0;\n  const inclVat = doc.prices_include_vat === true;\n  const vatRate = num(doc.vat_rate);\n\n  // ---- lines ----\n  const supplierById = {}; suppliers.forEach(s => { supplierById[s.id] = s; });\n  const items = itemRecs.map(r => ({\n    id: r.id, name: r.fields.Item || '', supplierIds: r.fields.Supplier || [],\n    // for PC.readingCheck: Current Cost per count unit, raw pack fields, price mode\n    pc: {\n      currentCost: num(r.fields['Current Cost']), countUnit: selName(r.fields['Count Unit']), packName: String(r.fields['Pack Name'] || ''),\n      packSize: num(r.fields['Pack Size']), priceMode: selName(r.fields['Price Mode']),\n      supplierCategory: ((supplierById[(r.fields.Supplier || [])[0]] || {}).category) || '',\n    },\n    packSize: num(r.fields['Pack Size']) || 1, packName: String(r.fields['Pack Name'] || ''), countUnit: String(r.fields['Count Unit'] || ''),\n    keys: [r.fields.Item].concat(String(r.fields.Aliases || '').split('\\n')).map(norm).filter(Boolean),\n  }));\n  const pool = supplier ? items.filter(i => i.supplierIds.includes(supplier.id)) : [];\n  function findItem(desc, code) {\n    const n = norm(desc);\n    if (!n) return null;\n    let best = null;\n    let bestLen = 0;\n    for (const it of pool) {\n      for (const k of it.keys) {\n        if (k === n) return it;\n        if (k.length >= 3 && n.includes(k) && k.length > bestLen) { best = it; bestLen = k.length; }\n      }\n    }\n    return best;\n  }\n\n  const rawLines = Array.isArray(doc.lines) ? doc.lines : [];\n  const lines = [];\n  const priceUpdates = [];\n  let sumLines = 0;\n  let linesWithTotal = 0;\n  const badReceived = [];\n  rawLines.forEach((l, idx) => {\n    const qty = pos(l.qty);\n    const price = pos(l.unit_price);\n    const disc = num(l.discount_pct) || 0;\n    const lt = pos(l.line_total);\n    const lineIssues = [];\n    // Delivery note: what arrived at the door (handwritten correction or the caption). null = as printed.\n    const received = isDelivery ? num(l.received_qty) : null;\n    const doorNote = isDelivery ? String(l.door_note || '').trim().slice(0, 300) : '';\n    if (received != null && (received < 0 || (qty != null && received > qty + 1e-9))) badReceived.push(idx + 1);\n    else if (received != null && qty != null && received < qty - 1e-9) lineIssues.push('Shortage');\n    const desc = String(l.description || '').trim();\n    const item = findItem(desc, l.item_code);\n    if (!item) lineIssues.push('Unknown item');\n    if (lt != null) { sumLines += lt; linesWithTotal++; }\n    const pricesExpected = !isDelivery || price != null || lt != null;\n    if (qty == null || (pricesExpected && (price == null || lt == null))) {\n      lineIssues.push('Low confidence');\n    } else if (pricesExpected) {\n      const expected = qty * price * (1 - disc / 100);\n      const tol = Math.max(0.1, Math.abs(lt) * 0.005);\n      if (!check(near(expected, lt, tol))) lineIssues.push('Line sum mismatch');\n    }\n    // Reading check: price per count unit vs Items.Current Cost. null = nothing to compare.\n    const rc = item && !isCredit ? PC.readingCheck({ qty, unit: l.unit, unitPrice: price, discountPct: disc / 100, lineTotal: lt }, item.pc) : null;\n    const change = rc ? Math.round((rc.paid / rc.ref - 1) * 1000) / 1000 : null;\n    if (rc && rc.suspect) lineIssues.push('Price suspect');\n    if (item && price != null && !isCredit) priceUpdates.push({ itemId: item.id, price: round2(price * (1 - disc / 100)) });\n    lines.push({\n      lineNo: idx + 1, description: desc, itemCode: String(l.item_code || ''), itemId: item ? item.id : null, itemName: item ? item.name : '',\n      qty, unit: String(l.unit || ''), unitPrice: price, discountPct: disc ? disc / 100 : null, lineTotal: lt,\n      receivedQty: received, doorNote,\n      lastUnitPrice: item && item.pc.currentCost > 0 ? item.pc.currentCost : null, priceChange: change, priceNote: rc && rc.suspect ? rc.note : '',\n      issues: lineIssues, ordered: '', name: (idx + 1) + '. ' + (item ? item.name : desc || '?'),\n    });\n  });\n\n  const unknownItems = lines.filter(l => l.issues.includes('Unknown item'));\n  if (unknownItems.length) issues.push('פריטים לא מזוהים (' + unknownItems.length + '): ' + unknownItems.map(l => l.description || '?').slice(0, 6).join(', ') + '. להוסיף Alias או לקשר ידנית.');\n  const badLines = lines.filter(l => l.issues.includes('Line sum mismatch'));\n  if (badLines.length) issues.push('שורות שהחשבון שלהן לא מסתדר (כמות × מחיר ≠ סה\"כ): ' + badLines.map(l => l.lineNo).join(', ') + '.');\n  const weakLines = lines.filter(l => l.issues.includes('Low confidence'));\n  if (weakLines.length) issues.push('שורות עם ערכים חסרים: ' + weakLines.map(l => l.lineNo).join(', ') + '.');\n  lines.filter(l => l.issues.includes('Price suspect')).forEach(l => issues.push('שורה ' + l.lineNo + ', ' + l.itemName + ': ' + l.priceNote + '. לבדוק מול הצילום.'));\n  if (badReceived.length) issues.push('כמות שהתקבלה לא הגיונית (שלילית או יותר ממה שבתעודה) בשורות: ' + badReceived.join(', ') + '. לבדוק מול הצילום.');\n  const caption = String(input.caption || '').trim();\n  if (caption && doc.caption_applied !== true) issues.push('כיתוב לא הותאם לשורה: \"' + caption.slice(0, 120) + '\". לבדוק ולתקן את הכמות שהתקבלה.');\n\n  // ---- compare with the order (delivery note / tax invoice) ----\n  // The order is the approved or sent order of this supplier whose delivery date is closest to the document date\n  // (from one day after the document to three days before it).\n  let order = null;\n  const goodsDoc = ['Delivery Note', 'Tax Invoice', 'Tax Invoice Receipt'].includes(docType);\n  // No double check: a supplier with delivery notes has its invoice compared to the notes in R2d, not to the order.\n  const usesNotes = !!supplier && !isDelivery && goodsDoc && supplierUsesNotes(supplier.id, docRecs, now);\n  if (supplier && goodsDoc && date && !usesNotes) {\n    const cands = (orderRecs || [])\n      .filter(o => (o.fields.Supplier || []).includes(supplier.id) && ['Approved', 'Sent'].includes(String(o.fields.Status && o.fields.Status.name || o.fields.Status || '')))\n      .map(o => ({ o, d: parseDate(o.fields['Delivery Date']) }))\n      .filter(x => x.d)\n      .map(x => ({ o: x.o, diff: (date - x.d) / 86400000 }))\n      .filter(x => x.diff >= -1 && x.diff <= 3)\n      .sort((a, b) => Math.abs(a.diff) - Math.abs(b.diff));\n    order = cands.length ? cands[0].o : null;\n  }\n  if (supplier && isDelivery && !order) issues.push('לא נמצאה הזמנה מאושרת של ' + supplier.name + ' עם אספקה סביב ' + doc.doc_date.slice(8, 10) + '/' + doc.doc_date.slice(5, 7) + '. אולי הוזמן בטלפון.');\n  if (order) {\n    const unitWord = u => norm(String(u || '').replace(/[\"״׳']/g, ''));\n    const KG = ['קג', 'ק ג', 'קילו', 'קילוגרם', 'kg'];\n    const UNIT = ['יח', 'יחידה', 'יחידות'];\n    const sameUnit = (a, b) => { const x = unitWord(a), y = unitWord(b); if (!x || !y) return false; if (x === y) return true; if (KG.includes(x) && KG.includes(y)) return true; if (UNIT.includes(x) && UNIT.includes(y)) return true; return false; };\n    const itemById = {}; items.forEach(i => { itemById[i.id] = i; });\n    const oLines = (orderLineRecs || []).filter(l => (l.fields.Order || [])[0] === order.id && num(l.fields['Final Packs']) > 0 && (l.fields.Item || [])[0]);\n    const orderedIds = new Set();\n    const missing = []; const diffs = [];\n    for (const ol of oLines) {\n      const it = itemById[ol.fields.Item[0]];\n      if (!it) continue;\n      orderedIds.add(it.id);\n      const packs = num(ol.fields['Final Packs']);\n      const inUnits = round2(packs * it.packSize);\n      const label = packs + ' ' + (it.packName || 'יח') + (it.countUnit && it.packSize !== 1 ? ' (' + inUnits + ' ' + it.countUnit + ')' : '');\n      const got = lines.filter(l => l.itemId === it.id);\n      if (!got.length) { missing.push(it.name + ' ' + label); continue; }\n      const qty = got.reduce((s, l) => s + (l.qty || 0), 0);\n      const unit = got[0].unit;\n      let ok;\n      if (it.packName && sameUnit(unit, it.packName)) ok = Math.abs(qty - packs) < 0.01;\n      else if (it.countUnit && sameUnit(unit, it.countUnit)) ok = Math.abs(qty - inUnits) <= Math.max(0.5, inUnits * 0.1); // weighed goods: up to 10%\n      else ok = Math.abs(qty - packs) < 0.01 || Math.abs(qty - inUnits) <= Math.max(0.5, inUnits * 0.1);\n      got.forEach(l => { l.ordered = label; if (!ok) l.issues.push('Qty vs order'); });\n      if (!ok) diffs.push(it.name + ': הוזמן ' + label + ', במסמך ' + round2(qty) + (unit ? ' ' + unit : ''));\n    }\n    const extra = lines.filter(l => l.itemId && !orderedIds.has(l.itemId)).map(l => l.itemName);\n    if (diffs.length) issues.push('כמות שונה מההזמנה: ' + diffs.join('; ') + '.');\n    if (missing.length) issues.push('הוזמן ולא מופיע במסמך: ' + missing.join(', ') + '.');\n    if (extra.length) issues.push('במסמך ולא בהזמנה: ' + Array.from(new Set(extra)).join(', ') + '.');\n  }\n\n  // ---- totals ----\n  if (isDelivery && total == null && subtotal == null) {\n    // delivery note without prices: quantities only\n  } else if (isReceipt && !rawLines.length) {\n    check(total != null && total > 0, 'לא נקרא סכום בקבלה.');\n  } else {\n    check(total != null, 'לא נקרא סה\"כ לתשלום.');\n    if (linesWithTotal && linesWithTotal === rawLines.length) {\n      const target = inclVat ? total : subtotal;\n      if (target != null) {\n        const net = sumLines - docDiscount;\n        check(near(net, target, Math.max(1, Math.abs(target) * 0.002)),\n          'סכום השורות (' + fmt(round2(net)) + ') לא שווה ל' + (inclVat ? 'סה\"כ' : 'סה\"כ לפני מע\"מ') + ' (' + fmt(target) + ').');\n      }\n    }\n    if (!inclVat && subtotal != null && vat != null && total != null) {\n      check(near(subtotal + vat, total, 0.5), 'סה\"כ לפני מע\"מ + מע\"מ (' + fmt(round2(subtotal + vat)) + ') לא שווה לסה\"כ (' + fmt(total) + ').');\n      check(near(subtotal * VAT_RATE, vat, Math.max(0.5, vat * 0.005)), 'המע\"מ (' + fmt(vat) + ') לא ' + Math.round(VAT_RATE * 100) + '% מהסכום (' + fmt(round2(subtotal * VAT_RATE)) + ').');\n    }\n    if (vatRate != null && Math.abs(vatRate - VAT_RATE * 100) > 0.01 && vatRate !== 0) issues.push('שיעור מע\"מ במסמך ' + vatRate + '% ולא ' + Math.round(VAT_RATE * 100) + '%.');\n  }\n\n  // ---- duplicate ----\n  const who = supplier ? supplier.id : (taxRead || norm(nameRead));\n  const dedupeKey = who && docNumber ? who + '|' + docType + '|' + docNumber.replace(/\\s+/g, '') : '';\n  const isDup = !!dedupeKey && (existingKeys || []).includes(dedupeKey);\n\n  const clean = !issues.length;\n  let status;\n  if (isDup) { status = 'Duplicate'; issues.unshift('המסמך כבר נקלט (אותו ספק, סוג ומספר). לא נוסף שוב לייצוא.'); }\n  else if (!issues.length && supplier && supplier.mode === 'Auto') status = 'Auto Approved';\n  else status = 'Needs Review';\n  if (status === 'Needs Review' && !issues.length) issues.push('ספק במצב בדיקה ידנית (Invoice Mode = Review). הכול נבדק ונראה תקין.');\n\n  const supplierName = supplier ? supplier.name : nameRead;\n  const typeHe = DOC_TYPES_HE[docType];\n  const confidence = checksRun ? Math.round((checksOk / checksRun) * 100) / 100 : 0;\n  const shortages = lines.filter(l => l.issues.includes('Shortage')).map(l => ({\n    lineNo: l.lineNo, item: l.itemName || l.description || '?', qty: l.qty, received: l.receivedQty, unit: l.unit, doorNote: l.doorNote }));\n  const shortageAlert = shortages.length\n    ? '<b>להעביר לשף</b>\\n<b>חוסר בקבלת סחורה – ' + escHtml(supplierName || 'ספק לא ידוע') + ', תעודה ' + escHtml(docNumber || '?') + '</b>\\n' +\n      shortages.map(x => '• ' + escHtml(x.item) + ': בתעודה ' + x.qty + ', התקבל ' + x.received + (x.unit ? ' ' + escHtml(x.unit) : '') + (x.doorNote ? ' (' + escHtml(x.doorNote) + ')' : '')).join('\\n') +\n      '\\n\\nבקשת זיכוי נפתחת אחרי אישור התעודה.'\n    : '';\n  const summary = (supplierName || 'ספק לא ידוע') + ' | ' + typeHe + ' ' + (docNumber || '?') + (date ? ' | ' + doc.doc_date.slice(8, 10) + '/' + doc.doc_date.slice(5, 7) : '') + (total != null ? ' | ' + fmt(total) : '') + ' | ' + lines.length + ' שורות' + (order ? ' | מול הזמנה ' + String(order.fields.Order || '') : '');\n\n  return Object.assign(base, {\n    status, needsPerson: status !== 'Auto Approved', clean: clean && !isDup, docType,\n    invoiceName: (supplierName || 'ספק לא ידוע') + ' – ' + typeHe + ' ' + (docNumber || '?'),\n    orderId: order ? order.id : null, orderName: order ? String(order.fields.Order || '') : '',\n    supplierId: supplier ? supplier.id : null, supplierName, supplierNameRead: nameRead, taxIdRead: taxRead,\n    docNumber, docDate: date ? doc.doc_date : null, subtotal, vat, total, confidence,\n    issues, issuesText: issues.join('\\n'), dedupeKey, lines,\n    priceUpdates: status === 'Auto Approved' ? priceUpdates : [], summary,\n    deliveryNoteNumbersRead: isDelivery || isCredit ? '' : docNumbersText(doc.delivery_note_numbers),\n    creditPeriodRead: isCredit ? String(doc.credit_period == null ? '' : doc.credit_period).trim().slice(0, 100) : '',\n    usesNotes, shortages, shortageAlert,\n  });\n}\n\n\nconst input = $('Prepare Document').first().json;\nlet raw = null;\nfor (const n of ['Read Image', 'Read PDF', 'Not Readable']) {\n  try { if ($(n).isExecuted) { raw = $(n).first().json; break; } } catch (e) {}\n}\nconst all = n => $(n).all().map(i => i.json).filter(r => r && r.id);\nconst keys = $('Get Invoice Keys').all().map(i => i.json && i.json.fields && i.json.fields['Dedupe Key']).filter(Boolean);\nreturn [{ json: checkDocument(input, raw, all('Get Suppliers'), all('Get Items'), keys, undefined, all('Get Recent Orders'), all('Get Order Lines'), all('Get Invoice Keys')) }];\n"
+      }
+    },
+    {
+      "id": "f8e89834-05f3-4546-a616-fb6d506297a9",
+      "name": "Create Invoice",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        2160,
+        300
+      ],
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "resource": "record",
+        "operation": "create",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Find Restaurant').first().json.fields?.['Base ID'] || 'none' }}"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "Invoices"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "matchingColumns": [],
+          "value": {
+            "Invoice": "={{ $json.invoiceName }}",
+            "Doc Type": "={{ $json.docType }}",
+            "Status": "={{ $json.status }}",
+            "Supplier": "={{ $json.supplierId ? [$json.supplierId] : [] }}",
+            "Supplier Name Read": "={{ $json.supplierNameRead }}",
+            "Supplier Tax ID Read": "={{ $json.taxIdRead }}",
+            "Doc Number": "={{ $json.docNumber }}",
+            "Doc Date": "={{ $json.docDate }}",
+            "Subtotal": "={{ $json.subtotal }}",
+            "VAT": "={{ $json.vat }}",
+            "Total": "={{ $json.total }}",
+            "Issues": "={{ $json.issuesText }}",
+            "Confidence": "={{ $json.confidence }}",
+            "Source": "={{ $json.source }}",
+            "Sent By": "={{ $json.sentBy }}",
+            "Received At": "={{ $json.receivedAt }}",
+            "Dedupe Key": "={{ $json.dedupeKey }}",
+            "Token": "={{ $json.token }}",
+            "Raw JSON": "={{ $json.rawJson }}",
+            "Order": "={{ $json.orderId ? [$json.orderId] : [] }}",
+            "Delivery Note Numbers Read": "={{ $json.deliveryNoteNumbersRead }}",
+            "Credit Period Read": "={{ $json.creditPeriodRead }}"
+          },
+          "schema": [
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "Invoice",
+              "id": "Invoice",
+              "removed": false,
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "Doc Type",
+              "id": "Doc Type",
+              "removed": false,
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "Status",
+              "id": "Status",
+              "removed": false,
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "Supplier",
+              "id": "Supplier",
+              "removed": false,
+              "required": false,
+              "type": "array"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "Supplier Name Read",
+              "id": "Supplier Name Read",
+              "removed": false,
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "Supplier Tax ID Read",
+              "id": "Supplier Tax ID Read",
+              "removed": false,
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "Doc Number",
+              "id": "Doc Number",
+              "removed": false,
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "Doc Date",
+              "id": "Doc Date",
+              "removed": false,
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "Subtotal",
+              "id": "Subtotal",
+              "removed": false,
+              "required": false,
+              "type": "number"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "VAT",
+              "id": "VAT",
+              "removed": false,
+              "required": false,
+              "type": "number"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "Total",
+              "id": "Total",
+              "removed": false,
+              "required": false,
+              "type": "number"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "Issues",
+              "id": "Issues",
+              "removed": false,
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "Confidence",
+              "id": "Confidence",
+              "removed": false,
+              "required": false,
+              "type": "number"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "Source",
+              "id": "Source",
+              "removed": false,
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "Sent By",
+              "id": "Sent By",
+              "removed": false,
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "Received At",
+              "id": "Received At",
+              "removed": false,
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "Dedupe Key",
+              "id": "Dedupe Key",
+              "removed": false,
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "Token",
+              "id": "Token",
+              "removed": false,
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "Raw JSON",
+              "id": "Raw JSON",
+              "removed": false,
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "Order",
+              "id": "Order",
+              "removed": false,
+              "required": false,
+              "type": "array"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "Delivery Note Numbers Read",
+              "id": "Delivery Note Numbers Read",
+              "removed": false,
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "Credit Period Read",
+              "id": "Credit Period Read",
+              "removed": false,
+              "required": false,
+              "type": "string"
+            }
+          ]
+        },
+        "options": {
+          "typecast": true
+        }
+      },
+      "retryOnFail": true
+    },
+    {
+      "id": "2df13a8e-80dd-4443-8aa3-31b55e1184ea",
+      "name": "Attach File",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2400,
+        300
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "=https://content.airtable.com/v0/{{ $('Find Restaurant').first().json.fields?.['Base ID'] || 'none' }}/{{ $('Create Invoice').first().json.id }}/Image/uploadAttachment",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "airtableOAuth2Api",
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ contentType: $('Prepare Document').first().json.mimeType, filename: $('Prepare Document').first().json.fileName, file: $('Prepare Document').first().json.tooBig ? '' : $('Prepare Document').first().json.fileB64 }) }}",
+        "options": {}
+      },
+      "retryOnFail": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "5d2e5534-f4be-425a-813f-d296716a0242",
+      "name": "Split Lines",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2640,
+        160
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const inv = $('Create Invoice').first().json.id;\nconst c = $('Check Document').first().json;\nreturn (c.lines || []).map(l => ({ json: Object.assign({}, l, { invoiceId: inv, lineKey: inv + '|' + l.lineNo }) }));\n"
+      }
+    },
+    {
+      "id": "9a52f0c2-a06c-440e-8ede-b7aecee75399",
+      "name": "Save Lines",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        2880,
+        160
+      ],
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "resource": "record",
+        "operation": "create",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Find Restaurant').first().json.fields?.['Base ID'] || 'none' }}"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ 'Invoice Lines' }}"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "matchingColumns": [],
+          "value": {
+            "Line": "={{ $json.name }}",
+            "Invoice": "={{ [$json.invoiceId] }}",
+            "Item": "={{ $json.itemId ? [$json.itemId] : [] }}",
+            "Line No": "={{ $json.lineNo }}",
+            "Description Read": "={{ $json.description }}",
+            "Item Code Read": "={{ $json.itemCode }}",
+            "Qty": "={{ $json.qty }}",
+            "Unit": "={{ $json.unit }}",
+            "Unit Price": "={{ $json.unitPrice }}",
+            "Discount %": "={{ $json.discountPct }}",
+            "Line Total": "={{ $json.lineTotal }}",
+            "Last Unit Price": "={{ $json.lastUnitPrice }}",
+            "Price Change": "={{ $json.priceChange }}",
+            "Issue": "={{ $json.issues }}",
+            "Line Key": "={{ $json.lineKey }}",
+            "Ordered": "={{ $json.ordered }}",
+            "Received Qty": "={{ $json.receivedQty }}",
+            "Door Note": "={{ $json.doorNote }}"
+          },
+          "schema": [
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "Line",
+              "id": "Line",
+              "removed": false,
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "Invoice",
+              "id": "Invoice",
+              "removed": false,
+              "required": false,
+              "type": "array"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "Item",
+              "id": "Item",
+              "removed": false,
+              "required": false,
+              "type": "array"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "Line No",
+              "id": "Line No",
+              "removed": false,
+              "required": false,
+              "type": "number"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "Description Read",
+              "id": "Description Read",
+              "removed": false,
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "Item Code Read",
+              "id": "Item Code Read",
+              "removed": false,
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "Qty",
+              "id": "Qty",
+              "removed": false,
+              "required": false,
+              "type": "number"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "Unit",
+              "id": "Unit",
+              "removed": false,
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "Unit Price",
+              "id": "Unit Price",
+              "removed": false,
+              "required": false,
+              "type": "number"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "Discount %",
+              "id": "Discount %",
+              "removed": false,
+              "required": false,
+              "type": "number"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "Line Total",
+              "id": "Line Total",
+              "removed": false,
+              "required": false,
+              "type": "number"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "Last Unit Price",
+              "id": "Last Unit Price",
+              "removed": false,
+              "required": false,
+              "type": "number"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "Price Change",
+              "id": "Price Change",
+              "removed": false,
+              "required": false,
+              "type": "number"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "Issue",
+              "id": "Issue",
+              "removed": false,
+              "required": false,
+              "type": "array"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "Line Key",
+              "id": "Line Key",
+              "removed": false,
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "Ordered",
+              "id": "Ordered",
+              "removed": false,
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "Received Qty",
+              "id": "Received Qty",
+              "removed": false,
+              "required": false,
+              "type": "number"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "Door Note",
+              "id": "Door Note",
+              "removed": false,
+              "required": false,
+              "type": "string"
+            }
+          ]
+        },
+        "options": {
+          "typecast": true
+        }
+      },
+      "retryOnFail": true
+    },
+    {
+      "id": "77f9db19-cf4e-4a4e-838d-90406ee98619",
+      "name": "Needs A Person?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2640,
+        440
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "leftValue": "={{ $('Check Document').first().json.needsPerson }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              },
+              "rightValue": ""
+            }
+          ]
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "035049cc-b343-451b-91ae-d19907b21178",
+      "name": "Alert Review",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        2880,
+        380
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "sendMessage",
+        "chatId": "={{ $('Get Settings').first().json.fields?.['Alert Chat ID'] || 'YOUR_TELEGRAM_CHAT_ID' }}",
+        "text": "={{ (() => { const c = $('Check Document').first().json; const esc = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); const head = c.status === 'Duplicate' ? 'מסמך ספק כפול' : (c.clean ? 'מסמך ספק ממתין לאישור (נקי)' : 'מסמך ספק עם חריגות'); const list = c.clean ? '' : '\\n\\n' + c.issues.map(i => '• ' + esc(i)).join('\\n'); return '<b>' + head + '</b>\\n' + esc(c.summary) + list + '\\n\\n<a href=\"' + String($('Get Settings').first().json.fields?.['n8n Base URL'] || 'https://YOUR-N8N.app.n8n.cloud').trim().replace(/\\/+$/, '') + '/webhook/YOUR_REVIEW_PAGE_WEBHOOK_ID/pilot-invoice/' + $('Prepare Document').first().json.restaurant + '?id=' + $('Create Invoice').first().json.id + '&t=' + c.token + '\">לבדיקה ואישור</a>'; })() }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "disable_web_page_preview": true,
+          "parse_mode": "HTML"
+        }
+      },
+      "retryOnFail": true
+    },
+    {
+      "id": "860c93b3-b9ca-48e2-b0e4-e886a640f228",
+      "name": "Price Updates",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2880,
+        540
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const c = $('Check Document').first().json;\nconst date = String(c.docDate || new Date().toISOString().slice(0, 10));\nconst seen = {};\nconst out = [];\nfor (const p of c.priceUpdates || []) {\n  if (seen[p.itemId]) continue;\n  seen[p.itemId] = true;\n  out.push({ json: { id: p.itemId, price: p.price, date } });\n}\nreturn out;\n"
+      }
+    },
+    {
+      "id": "dd064723-8a37-42aa-a2e8-3c6f4505011a",
+      "name": "Update Item Prices",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        3120,
+        540
+      ],
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "resource": "record",
+        "operation": "update",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Find Restaurant').first().json.fields?.['Base ID'] || 'none' }}"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "Items"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "matchingColumns": [
+            "id"
+          ],
+          "value": {
+            "id": "={{ $json.id }}",
+            "Last Unit Price": "={{ $json.price }}",
+            "Last Price Date": "={{ $json.date }}"
+          },
+          "schema": [
+            {
+              "id": "id",
+              "displayName": "id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false,
+              "readOnly": true
+            },
+            {
+              "id": "Last Unit Price",
+              "displayName": "Last Unit Price",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Last Price Date",
+              "displayName": "Last Price Date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ]
+        },
+        "options": {
+          "typecast": true
+        }
+      },
+      "retryOnFail": true
+    },
+    {
+      "id": "97bbe0e2-a5d4-4983-b65c-919a949fe020",
+      "name": "Sticky Note e2b081f3",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        208,
+        0
+      ],
+      "parameters": {
+        "content": "## R2a – Supplier Document Reader\nמקבל צילום או PDF של חשבונית מס / תעודת משלוח / קבלה (מטופס העלאה, או מ-R1a כשעובד שולח תמונה בוואטסאפ).\n1. Claude רק קורא ומעתיק. לא מחשב ולא משלים.\n2. Check Document בודק הכול מחדש: כמות × מחיר, סכום שורות, מע\"מ 18%, ספרת ביקורת של מספר העוסק, תאריך, ספק ופריטים מוכרים, שינוי מחיר מעל 5%, מסמך כפול.\n3. נשמר ב-Invoices + Invoice Lines עם הצילום. שום דבר לא נמחק.\n4. Auto Approved רק אם אין שום חריגה והספק במצב Auto. אחרת Needs Review והתראה בטלגרם.\nכשל בקריאה = רשומה לבדיקה, לא אובדן מסמך.",
+        "color": 4,
+        "width": 880,
+        "height": 544
+      }
+    },
+    {
+      "id": "6aa57403-4c9c-4c33-8bc9-a691f14bb32a",
+      "name": "Get Recent Orders",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        1800,
+        480
+      ],
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Find Restaurant').first().json.fields?.['Base ID'] || 'none' }}"
+        },
+        "filterByFormula": "AND(OR({Status} = 'Approved', {Status} = 'Sent'), IS_AFTER({Delivery Date}, DATEADD(TODAY(), -30, 'days')))",
+        "operation": "search",
+        "options": {
+          "fields": [
+            "Order",
+            "Supplier",
+            "Status",
+            "Order Date",
+            "Delivery Date"
+          ]
+        },
+        "resource": "record",
+        "returnAll": true,
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "Orders"
+        }
+      },
+      "retryOnFail": true,
+      "alwaysOutputData": true,
+      "executeOnce": true
+    },
+    {
+      "id": "99bfef1a-4d3a-4b0b-afbd-b1a95c6d2dc0",
+      "name": "Get Order Lines",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        1920,
+        480
+      ],
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Find Restaurant').first().json.fields?.['Base ID'] || 'none' }}"
+        },
+        "filterByFormula": "={{ $('Get Recent Orders').all().filter(i => i.json.id).length ? 'OR(' + $('Get Recent Orders').all().filter(i => i.json.id).map(i => \"LEFT({Line Key}, 17) = '\" + i.json.id + \"'\").join(', ') + ')' : 'FALSE()' }}",
+        "operation": "search",
+        "options": {
+          "fields": [
+            "Order",
+            "Item",
+            "Final Packs",
+            "Line Key"
+          ]
+        },
+        "resource": "record",
+        "returnAll": true,
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ 'Order Lines' }}"
+        }
+      },
+      "retryOnFail": true,
+      "alwaysOutputData": true,
+      "executeOnce": true
+    },
+    {
+      "id": "88604790-3410-4ee2-b857-7b07e1fdb604",
+      "name": "Get Settings",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        2700,
+        300
+      ],
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Find Restaurant').first().json.fields?.['Base ID'] || 'none' }}"
+        },
+        "limit": 1,
+        "operation": "search",
+        "options": {},
+        "resource": "record",
+        "returnAll": false,
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "Settings"
+        }
+      },
+      "notes": "שורת ההגדרות של העסק (טבלת Settings).",
+      "retryOnFail": true,
+      "alwaysOutputData": true,
+      "executeOnce": true
+    },
+    {
+      "id": "1becc76e-584c-4609-901b-be5d3034c57e",
+      "name": "Find Restaurant",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        1500,
+        300
+      ],
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "base": {
+          "__rl": true,
+          "cachedResultName": "Kitchen Ordering – Directory",
+          "mode": "id",
+          "value": "YOUR_DIRECTORY_BASE_ID"
+        },
+        "filterByFormula": "=AND({Active}, {Code} = '{{ String($('Prepare Document').first().json.restaurant ?? '').toLowerCase().replace(/[^a-z0-9-]/g, '') || 'none' }}')",
+        "limit": 1,
+        "operation": "search",
+        "options": {},
+        "resource": "record",
+        "returnAll": false,
+        "table": {
+          "__rl": true,
+          "cachedResultName": "Restaurants",
+          "mode": "id",
+          "value": "Restaurants"
+        }
+      },
+      "notes": "המסעדה לפי הקוד (מהטופס או מ-R1a). אין מסעדה פעילה → Base ID ריק והריצה נכשלת (התראת שגיאה).",
+      "retryOnFail": true,
+      "alwaysOutputData": true,
+      "executeOnce": true
+    },
+    {
+      "id": "a42f34cd-29ce-430a-83f7-37e2d1485365",
+      "name": "Delivery Match",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        2880,
+        720
+      ],
+      "parameters": {
+        "source": "database",
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_R2D_WORKFLOW_ID",
+          "cachedResultName": "R2d - Delivery Match"
+        },
+        "mode": "once",
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "restaurant": "={{ $('Find Restaurant').first().json.fields?.Code }}",
+            "baseId": "={{ $('Find Restaurant').first().json.fields?.['Base ID'] }}",
+            "invoiceId": "={{ $('Create Invoice').first().json.id }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "restaurant",
+              "displayName": "restaurant",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "baseId",
+              "displayName": "baseId",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "invoiceId",
+              "displayName": "invoiceId",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {
+          "waitForSubWorkflow": false
+        }
+      },
+      "notes": "Auto Approved: R6a בדיקת מחירים, בלי המתנה.",
+      "onError": "continueRegularOutput",
+      "executeOnce": true
+    },
+    {
+      "id": "d280a9f9-ee77-42b6-bcaf-bf3a7bfbbbde",
+      "name": "Shortage?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2660,
+        900
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "leftValue": "={{ !!$('Check Document').first().json.shortageAlert }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "c79aff4c-b9e8-4467-9dda-dea083355d95",
+      "name": "Shortage Alert",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        2880,
+        900
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "sendMessage",
+        "chatId": "={{ $('Get Settings').first().json.fields?.['Alert Chat ID'] || 'YOUR_TELEGRAM_CHAT_ID' }}",
+        "text": "={{ $('Check Document').first().json.shortageAlert }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "disable_web_page_preview": true,
+          "parse_mode": "HTML"
+        }
+      },
+      "onError": "continueRegularOutput"
+    }
+  ],
+  "connections": {
+    "Upload Document": {
+      "main": [
+        [
+          {
+            "node": "Prepare Document",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Document": {
+      "main": [
+        [
+          {
+            "node": "Can Read?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "From WhatsApp": {
+      "main": [
+        [
+          {
+            "node": "Prepare Document",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Can Read?": {
+      "main": [
+        [
+          {
+            "node": "PDF?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Not Readable",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "PDF?": {
+      "main": [
+        [
+          {
+            "node": "Read PDF",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Read Image",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Suppliers": {
+      "main": [
+        [
+          {
+            "node": "Get Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Items": {
+      "main": [
+        [
+          {
+            "node": "Get Invoice Keys",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Document": {
+      "main": [
+        [
+          {
+            "node": "Create Invoice",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create Invoice": {
+      "main": [
+        [
+          {
+            "node": "Attach File",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Attach File": {
+      "main": [
+        [
+          {
+            "node": "Split Lines",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Needs A Person?",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Shortage?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split Lines": {
+      "main": [
+        [
+          {
+            "node": "Save Lines",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Needs A Person?": {
+      "main": [
+        [
+          {
+            "node": "Alert Review",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Price Updates",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Delivery Match",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Price Updates": {
+      "main": [
+        [
+          {
+            "node": "Update Item Prices",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Invoice Keys": {
+      "main": [
+        [
+          {
+            "node": "Get Recent Orders",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Recent Orders": {
+      "main": [
+        [
+          {
+            "node": "Get Order Lines",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Order Lines": {
+      "main": [
+        [
+          {
+            "node": "Get Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Settings": {
+      "main": [
+        [
+          {
+            "node": "Check Document",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Image": {
+      "main": [
+        [
+          {
+            "node": "Find Restaurant",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read PDF": {
+      "main": [
+        [
+          {
+            "node": "Find Restaurant",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Not Readable": {
+      "main": [
+        [
+          {
+            "node": "Find Restaurant",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find Restaurant": {
+      "main": [
+        [
+          {
+            "node": "Get Suppliers",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Shortage?": {
+      "main": [
+        [
+          {
+            "node": "Shortage Alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {}
+}

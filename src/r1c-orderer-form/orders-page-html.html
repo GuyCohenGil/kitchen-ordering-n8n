@@ -1,0 +1,388 @@
+=<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<title>הזמנות היום</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Heebo:wght@700;800&family=Assistant:wght@400;600;700&display=swap">
+<style>[hidden]{display:none!important} body{margin:0}
+/* Layout: one narrow phone column. Supplier tabs (one per order of the day, sorted by cutoff) on top, the selected order's lines with steppers below, one sticky action bar. */
+:root {
+  --navy: #0B2153; --teal: #04858D; --teal-dark: #037A82; --coral: #F26B4F;
+  --bg: #F7F5F2; --surface: #FFFFFF; --line: #E3E1DC; --ink: #0B2153; --muted: #5A6478;
+  --chip: #E8F3F3; --warn-bg: #FDF0EC; --warn-ink: #9A3A24; --ok-bg: #E6F4EF; --ok-ink: #1E6B4F;
+ 
+  --display: "Heebo", "Arial", sans-serif; --body: "Assistant", "Arial", sans-serif;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #0A1327; --surface: #111D38; --line: #23304F; --ink: #EEF1F7; --muted: #A3ADC2;
+  --chip: #0F2E3A; --warn-bg: #3A1F19; --warn-ink: #F6B7A6; --ok-bg: #12352B; --ok-ink: #9FE0C5;
+  --teal-dark: #2BB3BB; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #0A1327; --surface: #111D38; --line: #23304F; --ink: #EEF1F7; --muted: #A3ADC2;
+  --chip: #0F2E3A; --warn-bg: #3A1F19; --warn-ink: #F6B7A6; --ok-bg: #12352B; --ok-ink: #9FE0C5;
+  --teal-dark: #2BB3BB; color-scheme: dark }
+
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--ink); font-family: var(--body); font-size: 17px; line-height: 1.5; direction: rtl; }
+.wrap { max-width: 520px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 12px 120px; }
+h1, h2 { font-family: var(--display); margin: 0; text-wrap: balance; }
+h1 { font-size: 26px; font-weight: 800; }
+h2 { font-size: 18px; font-weight: 700; }
+button { font: inherit; color: inherit; }
+button:focus-visible, a:focus-visible, select:focus-visible, input:focus-visible { outline: 3px solid var(--coral); outline-offset: 2px; }
+.num { font-variant-numeric: tabular-nums; }
+bdi { unicode-bidi: isolate; }
+
+
+.day { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap; padding-block: 6px 10px; }
+.day h1 { font-size: 22px; }
+.day small { color: var(--muted); font-size: 14px; }
+
+.suppliers { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; scrollbar-width: none; }
+.suppliers::-webkit-scrollbar { display: none; }
+.sup { flex: 0 0 auto; border: 1px solid var(--line); background: var(--surface); border-radius: 12px; padding: 8px 12px; min-height: 56px; cursor: pointer; text-align: start; display: grid; gap: 2px; }
+.sup b { font-size: 16px; font-weight: 700; }
+.sup span { font-size: 13px; color: var(--muted); display: flex; align-items: center; gap: 6px; }
+.sup[aria-selected="true"] { border: 2px solid var(--teal-dark); background: var(--chip); }
+.dot { width: 9px; height: 9px; border-radius: 999px; background: var(--muted); display: inline-block; flex-shrink: 0; }
+.dot.draft { background: var(--coral); }
+.dot.approved { background: var(--teal-dark); }
+.dot.sent { background: var(--ok-ink); }
+
+.head { display: grid; gap: 6px; padding-block: 14px 4px; }
+.meta { display: flex; flex-wrap: wrap; gap: 6px 14px; color: var(--muted); font-size: 15px; }
+.status { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 700; padding: 2px 10px; border-radius: 999px; background: var(--warn-bg); color: var(--warn-ink); width: fit-content; }
+.status.approved { background: var(--chip); color: var(--teal-dark); }
+.status.sent { background: var(--ok-bg); color: var(--ok-ink); }
+
+.notice { background: var(--warn-bg); color: var(--warn-ink); border-radius: 12px; padding: 10px 14px; font-size: 15px; margin-block: 10px; }
+.notice b { font-weight: 700; }
+
+.list { display: grid; gap: 10px; margin-block: 12px; }
+.line { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; display: grid; gap: 8px; }
+.line-top { display: flex; align-items: center; gap: 12px; }
+.line-name { flex: 1; min-width: 0; }
+.line-name strong { display: block; font-size: 18px; font-weight: 700; }
+.line-name small { color: var(--muted); font-size: 14px; }
+.stepper { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
+.stepper button { width: 44px; height: 44px; border-radius: 999px; border: 1px solid var(--line); background: var(--bg); font-size: 22px; font-weight: 700; cursor: pointer; display: grid; place-items: center; }
+.stepper button:active { transform: scale(.96); }
+.qty { min-width: 56px; text-align: center; }
+.qty b { display: block; font-family: var(--display); font-size: 24px; line-height: 1.1; }
+.qty span { font-size: 13px; color: var(--muted); }
+.line-foot { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; font-size: 14px; color: var(--muted); }
+.changed { color: var(--coral); font-weight: 700; }
+.why { border: 0; background: none; color: var(--teal-dark); font-weight: 600; padding: 0; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; min-height: 32px; }
+.calc { background: var(--bg); border-radius: 8px; padding: 8px 10px; font-size: 14px; color: var(--ink); }
+.zero { opacity: .72; }
+.tag { font-size: 12px; font-weight: 700; padding: 1px 8px; border-radius: 999px; background: var(--chip); color: var(--teal-dark); }
+
+.section-title { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap; margin-top: 18px; }
+.ghost { border: 1px dashed var(--teal-dark); background: transparent; color: var(--teal-dark); border-radius: 12px; padding: 12px; width: 100%; font-weight: 700; cursor: pointer; min-height: 48px; }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 14px; display: grid; gap: 12px; margin-block: 10px; }
+label { font-weight: 600; font-size: 15px; display: block; margin-bottom: 4px; }
+select, input[type="number"], input[type="text"] { width: 100%; font: inherit; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; min-height: 46px; }
+.reasons { display: flex; gap: 8px; flex-wrap: wrap; }
+.reasons button { border: 1px solid var(--line); background: var(--bg); border-radius: 999px; padding: 8px 16px; min-height: 44px; cursor: pointer; font-weight: 600; }
+.reasons button[aria-pressed="true"] { background: var(--navy); color: #fff; border-color: var(--navy); }
+.row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.err { color: var(--warn-ink); font-size: 14px; font-weight: 600; }
+
+details.msg { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; margin-top: 14px; }
+details.msg summary { cursor: pointer; font-weight: 700; color: var(--teal-dark); }
+pre.msgtext { white-space: pre-wrap; font-family: var(--body); font-size: 16px; margin: 10px 0 0; background: var(--bg); border-radius: 8px; padding: 10px 12px; }
+
+.bar { position: fixed; inset: auto 0 0 0; background: var(--surface); border-top: 1px solid var(--line); padding-block: 12px calc(12px + env(safe-area-inset-bottom, 0px)); padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); z-index: 5; }
+.bar .in { max-width: 520px; margin: 0 auto; display: flex; gap: 10px; align-items: center; }
+.bar .sum { flex: 1; font-size: 14px; color: var(--muted); min-width: 0; }
+.bar .sum b { color: var(--ink); font-size: 16px; }
+.primary { background: var(--teal-dark); color: #fff; border: 0; border-radius: 999px; padding: 12px 22px; font-weight: 700; font-size: 18px; min-height: 50px; cursor: pointer; }
+.secondary { background: transparent; color: var(--teal-dark); border: 2px solid var(--teal-dark); border-radius: 999px; padding: 10px 18px; font-weight: 700; min-height: 48px; cursor: pointer; }
+.btns { display: flex; flex-wrap: wrap; gap: 10px; }
+.contact { font-size: 15px; color: var(--muted); }
+.contact b { color: var(--ink); }
+a.wa { display: inline-flex; align-items: center; justify-content: center; background: var(--teal-dark); color: #fff; text-decoration: none; border-radius: 999px; padding: 12px 22px; font-weight: 700; min-height: 50px; }
+
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+
+.toast { position: fixed; inset: auto 16px calc(90px + env(safe-area-inset-bottom, 0px)) 16px; max-width: 488px; margin: 0 auto; background: var(--navy); color: #fff; border-radius: 12px; padding: 12px 14px; font-weight: 600; z-index: 9; }
+.toast.err { background: var(--warn-ink); }
+button[disabled] { opacity: .6; cursor: progress; }
+.empty { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 18px; margin-top: 16px; }
+</style>
+</head>
+<body>
+<main class="wrap">
+  <section id="view-order">
+    <div class="day">
+      <h1 id="dayTitle"></h1>
+      <small id="dayProgress"></small>
+    </div>
+    <div class="empty" id="empty" hidden>אין הזמנות לתאריך הזה, או שהקישור לא תקין. פתחו את הקישור מההודעה האחרונה.</div>
+    <div class="suppliers" role="tablist" aria-label="הזמנות היום" id="supTabs"></div>
+
+    <div id="edit">
+      <div class="head">
+        <span class="status" id="status"></span>
+        <h1 id="supplier"></h1>
+        <div class="meta">
+          <span id="cutoffWrap">להזמין עד <b id="cutoff" class="num"></b></span>
+          <span>אספקה: <b id="delivery" class="num"></b></span>
+          <span id="countedWrap">נספר ע"י <b id="countedBy"></b> · <bdi id="countedAt" class="num"></bdi></span>
+        </div>
+      </div>
+      <div class="notice" id="notCounted" hidden></div>
+      <div class="list" id="lines"></div>
+
+      <div class="section-title"><h2>שורה ידנית</h2><small class="contact">לאירוע, ספיישל או משהו שלא נספר</small></div>
+      <div class="list" id="manualLines"></div>
+      <button type="button" class="ghost" id="addManual">+ הוספת שורה ידנית</button>
+      <form class="panel" id="manualForm" hidden novalidate>
+        <div>
+          <label for="mItem">פריט</label>
+          <select id="mItem"></select>
+        </div>
+        <div class="row2">
+          <div>
+            <label for="mQty">כמות</label>
+            <input type="number" id="mQty" min="1" step="1" value="1" inputmode="numeric">
+          </div>
+          <div>
+            <label for="mUnit">יחידה</label>
+            <input type="text" id="mUnit" readonly>
+          </div>
+        </div>
+        <div>
+          <label id="reasonLabel">סיבה (חובה)</label>
+          <div class="reasons" role="group" aria-labelledby="reasonLabel" id="reasons">
+            <button type="button" aria-pressed="false" data-r="אירוע">אירוע</button>
+            <button type="button" aria-pressed="false" data-r="ספיישל">ספיישל</button>
+            <button type="button" aria-pressed="false" data-r="אחר">אחר</button>
+          </div>
+        </div>
+        <div>
+          <label for="mNote">הערה</label>
+          <input type="text" id="mNote" maxlength="200" placeholder="למשל: אירוע 40 איש ביום שלישי">
+        </div>
+        <div class="err" id="mErr" hidden>בחרו סיבה לשורה הידנית.</div>
+        <div class="btns">
+          <button type="submit" class="primary">הוספה</button>
+          <button type="button" class="secondary" id="mCancel">ביטול</button>
+        </div>
+      </form>
+
+      <details class="msg" id="msgPreview">
+        <summary>כך תיראה ההודעה לספק</summary>
+        <pre class="msgtext" id="msgText"></pre>
+      </details>
+    </div>
+
+    <div id="done" hidden>
+      <div class="head">
+        <span class="status" id="doneStatus"></span>
+        <h1>ההזמנה ל<span id="doneSupplier"></span></h1>
+        <p class="contact" id="doneHint"></p>
+      </div>
+      <pre class="msgtext" id="finalText"></pre>
+      <p class="contact" id="phoneWrap"><span id="phoneLabel">טלפון הספק: </span><b><bdi id="supplierPhone" class="num"></bdi></b></p>
+      <div class="btns">
+        <button type="button" class="primary" id="copy">העתקת ההודעה</button>
+        <a class="wa" id="waLink" href="#" target="_blank" rel="noopener">פתיחה בוואטסאפ</a>
+        <a class="wa" id="mailLink" href="#" hidden>פתיחה במייל</a>
+      </div>
+      <p class="contact" id="copyMsg" hidden role="status"></p>
+      <div class="btns" style="margin-top:14px">
+        <button type="button" class="secondary" id="markSent">סימנתי שנשלחה</button>
+        <button type="button" class="secondary" id="backEdit">חזרה לעריכה</button>
+        <button type="button" class="secondary" id="nextOrder" hidden>להזמנה הבאה</button>
+      </div>
+    </div>
+  </section>
+</main>
+
+<div class="bar" id="bar">
+  <div class="in">
+    <div class="sum" id="sum"></div>
+    <button type="button" class="primary" id="approve">אישור הזמנה</button>
+  </div>
+</div>
+<div class="toast" id="toast" role="status" hidden></div>
+<script id="order-data" type="application/json">{{ $json.dataJson }}</script>
+<script>
+(function () {
+  const D = JSON.parse(document.getElementById('order-data').textContent);
+  const P = new URLSearchParams(location.search);
+  const LINK = { d: P.get('d') || '', t: P.get('t') || '' };
+  D.orders.sort((a, b) => String(a.cutoff).localeCompare(String(b.cutoff)));
+  const open = new Set();
+  let cur = Math.max(0, D.orders.findIndex(o => o.status === 'draft'));
+  let reason = '';
+  let busy = false;
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const ddmm = iso => String(iso || '').slice(8, 10) + '/' + String(iso || '').slice(5, 7);
+  const DAYS = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת'];
+  const dayName = iso => DAYS[new Date(String(iso) + 'T12:00:00Z').getUTCDay()];
+  const fmt = n => (Math.round(n * 100) / 100).toLocaleString('he-IL');
+  const STATUS = { draft: 'טיוטה · עוד לא נשלחה', approved: 'אושרה · מוכנה לשליחה', sent: 'נשלחה' };
+  const O = () => D.orders[cur];
+  const lineCount = o => o.lines.filter(l => l.final > 0).length + o.manual.filter(m => m.qty > 0).length;
+
+  function toast(text, isErr) { const t = $('toast'); t.textContent = text; t.className = 'toast' + (isErr ? ' err' : ''); t.hidden = false; clearTimeout(toast.h); toast.h = setTimeout(() => { t.hidden = true; }, 4000); }
+  async function act(body) {
+    busy = true; document.querySelectorAll('.primary, .secondary').forEach(b => { b.disabled = true; });
+    try {
+      const r = await fetch(location.pathname, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({ d: LINK.d, t: LINK.t }, body)) });
+      const j = await r.json().catch(() => ({ ok: false, error: 'תקלה בשרת. נסו שוב בעוד רגע.' }));
+      if (!r.ok || !j.ok) throw new Error(j.error || 'הפעולה לא נשמרה. נסו שוב.');
+      return j;
+    } finally { busy = false; document.querySelectorAll('.primary, .secondary').forEach(b => { b.disabled = false; }); }
+  }
+
+  $('dayTitle').textContent = 'הזמנות היום · ' + dayName(D.date) + ' ' + ddmm(D.date);
+
+  function message(o) {
+    const rows = o.lines.filter(l => l.final > 0).map(l => '• ' + l.item + ' – ' + l.final + ' ' + l.packName)
+      .concat(o.manual.filter(m => m.qty > 0).map(m => '• ' + m.item + ' – ' + m.qty + ' ' + m.packName));
+    return 'שלום ' + o.supplier + ',\nהזמנה לאספקה ביום ' + dayName(o.deliveryDate) + ' ' + ddmm(o.deliveryDate) + ':\n' +
+      (rows.length ? rows.join('\n') : '(אין פריטים)') + '\n\nתודה, ' + D.businessName;
+  }
+  function lineHTML(l, i) {
+    const changed = l.final !== l.suggested;
+    const need = l.dailyUsage * l.coverage + l.safety - l.onHand;
+    return '<div class="line' + (l.final === 0 ? ' zero' : '') + '" data-i="' + i + '">' +
+      '<div class="line-top"><div class="line-name"><strong>' + esc(l.item) + '</strong>' +
+      '<small>במלאי <bdi class="num">' + fmt(l.onHand) + ' ' + esc(l.unit) + '</bdi></small></div>' +
+      '<div class="stepper"><button type="button" aria-label="הורדה" data-step="-1">−</button>' +
+      '<div class="qty"><b class="num">' + l.final + '</b><span>' + esc(l.packName) + '</span></div>' +
+      '<button type="button" aria-label="הוספה" data-step="1">+</button></div></div>' +
+      '<div class="line-foot">' + (changed ? '<span class="changed">שונה. ההצעה הייתה ' + l.suggested + '</span>' : '<span>הצעת המערכת</span>') +
+      '<button type="button" class="why" data-why="' + i + '">איך חושב?</button></div>' +
+      '<div class="calc" id="calc-' + i + '"' + (open.has(O().id + i) ? '' : ' hidden') + '>' +
+      'צריכה <bdi class="num">' + fmt(l.dailyUsage) + ' ' + esc(l.unit) + '</bdi> ליום × <bdi class="num">' + l.coverage + '</bdi> ימים עד האספקה הבאה' +
+      ' + מלאי ביטחון <bdi class="num">' + fmt(l.safety) + '</bdi> − במלאי <bdi class="num">' + fmt(l.onHand) + '</bdi>' +
+      ' = <bdi class="num">' + fmt(Math.max(0, need)) + ' ' + esc(l.unit) + '</bdi>. ' + esc(l.packName) + ' = <bdi class="num">' + fmt(l.packSize) + ' ' + esc(l.unit) + '</bdi>, מעגלים למעלה: <b class="num">' + l.suggested + '</b>.' +
+      '</div></div>';
+  }
+  function manualHTML(m, i) {
+    return '<div class="line' + (m.qty === 0 ? ' zero' : '') + '" data-m="' + i + '"><div class="line-top"><div class="line-name"><strong>' + esc(m.item) + '</strong>' +
+      '<small><span class="tag">' + esc(m.reason) + '</span>' + (m.note ? ' ' + esc(m.note) : '') + '</small></div>' +
+      '<div class="stepper"><button type="button" aria-label="הורדה" data-mstep="-1">−</button>' +
+      '<div class="qty"><b class="num">' + m.qty + '</b><span>' + esc(m.packName) + '</span></div>' +
+      '<button type="button" aria-label="הוספה" data-mstep="1">+</button></div></div></div>';
+  }
+  function renderTabs() {
+    $('supTabs').innerHTML = D.orders.map((o, i) =>
+      '<button type="button" class="sup" role="tab" aria-selected="' + (i === cur) + '" data-sup="' + i + '">' +
+      '<b>' + esc(o.supplier) + '</b><span><i class="dot ' + o.status + '"></i>' + (o.cutoff ? 'עד ' + esc(o.cutoff) + ' · ' : '') + lineCount(o) + ' שורות</span></button>').join('');
+    const left = D.orders.filter(o => o.status === 'draft').length;
+    $('dayProgress').textContent = !D.orders.length ? '' : left ? left + ' מתוך ' + D.orders.length + ' מחכות לאישור' : 'כל ההזמנות אושרו';
+  }
+  function renderEdit() {
+    const o = O();
+    $('status').textContent = STATUS[o.status]; $('status').className = 'status ' + o.status;
+    $('supplier').textContent = o.supplier;
+    $('cutoffWrap').hidden = !o.cutoff; $('cutoff').textContent = o.cutoff;
+    $('delivery').textContent = 'יום ' + dayName(o.deliveryDate) + ' ' + ddmm(o.deliveryDate);
+    $('countedWrap').hidden = !o.countedBy; $('countedBy').textContent = o.countedBy; $('countedAt').textContent = o.countedAt;
+    $('notCounted').hidden = !o.notCounted.length;
+    $('notCounted').innerHTML = '<b>לא נספרו היום:</b> ' + o.notCounted.map(esc).join(', ') + '. אם צריך מהם, הוסיפו שורה ידנית.';
+    $('lines').innerHTML = o.lines.map(lineHTML).join('');
+    $('manualLines').innerHTML = o.manual.map(manualHTML).join('');
+    $('msgText').textContent = message(o);
+    $('mItem').innerHTML = o.supplierItems.map((it, i) => '<option value="' + i + '">' + esc(it.item) + '</option>').join('');
+    syncUnit();
+    const edits = o.lines.filter(l => l.final !== l.suggested).length;
+    $('sum').innerHTML = esc(o.supplier) + ': <b class="num">' + lineCount(o) + '</b> שורות' + (edits ? ' · <span class="changed">' + edits + ' שינויים</span>' : '');
+  }
+  function waNumber(p) { const d = String(p || '').replace(/\D/g, ''); return d.startsWith('0') ? '972' + d.slice(1) : d; }
+  function renderDone() {
+    const o = O();
+    $('doneStatus').textContent = STATUS[o.status]; $('doneStatus').className = 'status ' + o.status;
+    $('doneSupplier').textContent = o.supplier;
+    $('doneHint').textContent = o.status === 'sent' ? 'סומן שנשלחה.' : 'המערכת לא שולחת לספק. שלחו בעצמכם, ואז סמנו שנשלחה.';
+    const text = o.message || message(o);
+    $('finalText').textContent = text;
+    $('phoneWrap').hidden = !o.supplierPhone; $('supplierPhone').textContent = o.supplierPhone;
+    const byMail = o.channel === 'Email' && !!o.supplierEmail;
+    $('phoneLabel').textContent = byMail ? 'מייל הספק: ' : 'טלפון הספק: ';
+    $('phoneWrap').hidden = byMail ? false : !o.supplierPhone; $('supplierPhone').textContent = byMail ? o.supplierEmail : o.supplierPhone;
+    $('waLink').hidden = byMail || !o.supplierPhone; $('mailLink').hidden = !byMail;
+    $('waLink').href = 'https://wa.me/' + waNumber(o.supplierPhone) + '?text=' + encodeURIComponent(text);
+    $('mailLink').href = 'mailto:' + o.supplierEmail + '?subject=' + encodeURIComponent('הזמנה מ' + D.businessName + ' לאספקה ב-' + ddmm(o.deliveryDate)) + '&body=' + encodeURIComponent(text.replace(/\n/g, '\r\n'));
+    $('markSent').hidden = o.status === 'sent'; $('backEdit').hidden = o.status === 'sent';
+    const next = D.orders.findIndex(x => x.status === 'draft');
+    $('nextOrder').hidden = next < 0; $('nextOrder').dataset.next = next;
+    $('copyMsg').hidden = true;
+  }
+  function render() {
+    $('empty').hidden = D.orders.length > 0;
+    if (!D.orders.length) { $('edit').hidden = true; $('done').hidden = true; $('bar').hidden = true; $('supTabs').innerHTML = ''; return; }
+    const editing = O().status === 'draft';
+    $('edit').hidden = !editing; $('done').hidden = editing; $('bar').hidden = !editing;
+    renderTabs();
+    editing ? renderEdit() : renderDone();
+  }
+
+  document.addEventListener('click', e => {
+    if (busy) return;
+    const sp = e.target.closest('[data-sup]');
+    if (sp) { cur = Number(sp.dataset.sup); $('manualForm').hidden = true; $('addManual').hidden = false; render(); window.scrollTo(0, 0); return; }
+    const s = e.target.closest('[data-step]');
+    if (s) { const l = O().lines[Number(s.closest('.line').dataset.i)]; l.final = Math.max(0, l.final + Number(s.dataset.step)); render(); return; }
+    const ms = e.target.closest('[data-mstep]');
+    if (ms) { const m = O().manual; const i = Number(ms.closest('.line').dataset.m); m[i].qty = Math.max(0, m[i].qty + Number(ms.dataset.mstep)); if (m[i].qty === 0 && !m[i].lineKey) m.splice(i, 1); render(); return; }
+    const w = e.target.closest('[data-why]');
+    if (w) { const k = O().id + w.dataset.why; open.has(k) ? open.delete(k) : open.add(k); $('calc-' + w.dataset.why).hidden = !open.has(k); return; }
+    const r = e.target.closest('[data-r]');
+    if (r) { reason = r.dataset.r; document.querySelectorAll('#reasons button').forEach(b => b.setAttribute('aria-pressed', String(b === r))); $('mErr').hidden = true; }
+  });
+
+  function syncUnit() { const it = O() && O().supplierItems[Number($('mItem').value) || 0]; $('mUnit').value = it ? it.packName : ''; }
+  $('mItem').addEventListener('change', syncUnit);
+  $('addManual').addEventListener('click', () => { $('manualForm').hidden = false; $('addManual').hidden = true; $('mItem').focus(); });
+  $('mCancel').addEventListener('click', () => { $('manualForm').hidden = true; $('addManual').hidden = false; });
+  $('manualForm').addEventListener('submit', e => {
+    e.preventDefault();
+    if (!reason) { $('mErr').hidden = false; return; }
+    const it = O().supplierItems[Number($('mItem').value)];
+    if (!it) return;
+    O().manual.push({ itemId: it.itemId, item: it.item, packName: it.packName, qty: Math.max(1, Math.round(Number($('mQty').value)) || 1), reason, note: $('mNote').value.trim() });
+    reason = ''; $('mNote').value = ''; $('mQty').value = 1;
+    document.querySelectorAll('#reasons button').forEach(b => b.setAttribute('aria-pressed', 'false'));
+    $('manualForm').hidden = true; $('addManual').hidden = false; render();
+  });
+
+  $('approve').addEventListener('click', async () => {
+    const o = O();
+    try {
+      const j = await act({ orderId: o.id, action: 'approve',
+        lines: o.lines.map(l => ({ lineKey: l.lineKey, final: l.final })).concat(o.manual.filter(m => m.lineKey).map(m => ({ lineKey: m.lineKey, final: m.qty }))),
+        manual: o.manual.filter(m => !m.lineKey).map(m => ({ itemId: m.itemId, qty: m.qty, reason: m.reason, note: m.note })) });
+      o.status = 'approved'; o.message = j.message;
+      if (j.manual) o.manual = j.manual;
+      render(); window.scrollTo(0, 0); toast('ההזמנה אושרה ונשמרה.');
+    } catch (err) { toast(err.message, true); }
+  });
+  $('backEdit').addEventListener('click', async () => {
+    try { await act({ orderId: O().id, action: 'reopen' }); location.reload(); } catch (err) { toast(err.message, true); }
+  });
+  $('nextOrder').addEventListener('click', () => { cur = Number($('nextOrder').dataset.next); render(); window.scrollTo(0, 0); });
+  $('markSent').addEventListener('click', async () => {
+    try { await act({ orderId: O().id, action: 'sent' }); O().status = 'sent'; render(); toast('סומן שנשלחה.'); } catch (err) { toast(err.message, true); }
+  });
+  $('copy').addEventListener('click', () => {
+    const text = $('finalText').textContent;
+    const ok = () => { $('copyMsg').hidden = false; $('copyMsg').textContent = 'ההודעה הועתקה. הדביקו אותה בשיחה עם הספק.'; };
+    const fallback = () => { const rg = document.createRange(); rg.selectNodeContents($('finalText')); const sel = getSelection(); sel.removeAllRanges(); sel.addRange(rg); $('copyMsg').hidden = false; $('copyMsg').textContent = 'סימנתי את הטקסט. העתיקו אותו ידנית.'; };
+    try { navigator.clipboard.writeText(text).then(ok, fallback); } catch (err) { fallback(); }
+  });
+  render();
+})();
+</script>
+</body>
+</html>

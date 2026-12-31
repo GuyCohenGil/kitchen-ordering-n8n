@@ -1,0 +1,1707 @@
+{
+  "name": "R3a - Usage Suggestions",
+  "nodes": [
+    {
+      "id": "c3be8f72-e904-4a86-b65f-8dcd9e220457",
+      "name": "Sunday 06:40",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        32
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "weeks",
+              "weeksInterval": 1,
+              "triggerAtDay": [
+                0
+              ],
+              "triggerAtHour": 6,
+              "triggerAtMinute": 40
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "04f4fc63-b330-457d-bea8-292cf6342258",
+      "name": "Get Config",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        224,
+        144
+      ],
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "resource": "record",
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_DIRECTORY_BASE_ID",
+          "cachedResultName": "Kitchen Ordering – Directory"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "Config",
+          "cachedResultName": "Config"
+        },
+        "returnAll": false,
+        "limit": 1,
+        "options": {}
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "b263b87c-5397-4f0d-a7b5-8b456a352373",
+      "name": "Run Now (test)",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        224
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "f1881809-6182-4f3b-8e5f-49dc45934d01",
+      "name": "Get Active Restaurants",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        448,
+        144
+      ],
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "resource": "record",
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_DIRECTORY_BASE_ID",
+          "cachedResultName": "Kitchen Ordering – Directory"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "Restaurants",
+          "cachedResultName": "Restaurants"
+        },
+        "filterByFormula": "AND({Active}, {Base ID} != '', {Code} != '')",
+        "returnAll": true,
+        "options": {}
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "e7a2d144-d29f-45d6-87f6-11a21fb3817d",
+      "name": "Get Items",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        896,
+        0
+      ],
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "resource": "record",
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Loop Restaurants').first().json.fields?.['Base ID'] || 'none' }}"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "Items"
+        },
+        "filterByFormula": "{Active}",
+        "returnAll": true,
+        "options": {}
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "4c1812fe-1b8d-4224-9786-e30be96a70b8",
+      "name": "Get Counts",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        1120,
+        0
+      ],
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "resource": "record",
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Loop Restaurants').first().json.fields?.['Base ID'] || 'none' }}"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "Counts"
+        },
+        "filterByFormula": "=IS_AFTER({Date}, '{{ $now.setZone('Asia/Jerusalem').minus({ days: 22 }).toISODate() }}')",
+        "returnAll": true,
+        "options": {}
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "fd84393e-61a0-4be9-a693-c2c777cbfdfb",
+      "name": "Get Invoices",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        1344,
+        0
+      ],
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "resource": "record",
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Loop Restaurants').first().json.fields?.['Base ID'] || 'none' }}"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "Invoices"
+        },
+        "filterByFormula": "=AND(IS_AFTER({Doc Date}, '{{ $now.setZone('Asia/Jerusalem').minus({ days: 22 }).toISODate() }}'), OR({Status} = 'Approved', {Status} = 'Auto Approved', {Status} = 'Exported'))",
+        "returnAll": true,
+        "options": {}
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "0e210ab7-3770-4e8f-8d26-ff384ce3bf16",
+      "name": "Get Lines",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        1568,
+        0
+      ],
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "resource": "record",
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Loop Restaurants').first().json.fields?.['Base ID'] || 'none' }}"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ 'Invoice Lines' }}"
+        },
+        "filterByFormula": "={{ $('Get Invoices').all().filter(i => i.json.id).length ? 'OR(' + $('Get Invoices').all().filter(i => i.json.id).map(i => \"LEFT({Line Key}, 17) = '\" + i.json.id + \"'\").join(', ') + ')' : 'FALSE()' }}",
+        "returnAll": true,
+        "options": {}
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "fa6f7d2a-1d0d-4611-a570-5c9596d920f0",
+      "name": "Get Open Suggestions",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        1792,
+        0
+      ],
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "resource": "record",
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Loop Restaurants').first().json.fields?.['Base ID'] || 'none' }}"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ 'Usage Suggestions' }}"
+        },
+        "filterByFormula": "=OR({Status} = 'Pending', DATETIME_FORMAT({Run Date}, 'YYYY-MM-DD') = '{{ $now.setZone('Asia/Jerusalem').toISODate() }}')",
+        "returnAll": true,
+        "options": {}
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "408195c6-f7d0-4872-86a8-7e722bd5d9cc",
+      "name": "Measure Usage",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2016,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "// R3 – measured daily usage (logic copied from usage_core.js, tested with test_usage.js)\nconst WINDOW_DAYS = 14;     // look back this many days\nconst MIN_DAYS = 5;         // need at least this many days of valid count pairs\nconst MIN_PAIRS = 2;        // and at least this many pairs\nconst THRESHOLD = 0.15;     // suggest only when measured differs by more than 15%\nconst OK_STATUSES = ['Approved', 'Auto Approved', 'Exported'];\nconst GOODS_TYPES = ['Delivery Note', 'Tax Invoice', 'Tax Invoice Receipt'];\n// R3b page. A webhook with a path parameter is served under its webhookId (node \"Open Usage Page\" in R3b).\nconst PAGE_PATH = '/webhook/YOUR_USAGE_PAGE_WEBHOOK_ID/pilot-usage/';\n\nconst KG = ['קג', 'ק ג', 'קילו', 'קילוגרם', 'kg'];\nconst UNIT = ['יח', 'יחידה', 'יחידות'];\nfunction norm(s) { return String(s || '').replace(/[֑-ׇ]/g, '').replace(/[\"'״׳.,:;\\-–_()/\\\\]/g, ' ').replace(/\\s+/g, ' ').trim().toLowerCase(); }\nfunction sameUnit(a, b) {\n  const x = norm(a), y = norm(b);\n  if (!x || !y) return false;\n  if (x === y) return true;\n  if (KG.includes(x) && KG.includes(y)) return true;\n  if (UNIT.includes(x) && UNIT.includes(y)) return true;\n  return false;\n}\nconst sel = v => (v && typeof v === 'object' && !Array.isArray(v)) ? v.name : (v || '');\nconst num = v => (v === null || v === undefined || v === '' || !isFinite(Number(v))) ? null : Number(v);\nconst day = s => { const m = String(s || '').match(/^(\\d{4})-(\\d{2})-(\\d{2})/); return m ? Date.UTC(+m[1], +m[2] - 1, +m[3]) / 86400000 : null; };\nconst iso = d => new Date(d * 86400000).toISOString().slice(0, 10);\nconst r1 = n => Math.round(n * 10) / 10;\n\n// Quantity on a document line, in the item's count unit. null = cannot convert.\nfunction toCountUnits(qty, unit, item) {\n  if (qty == null) return null;\n  if (item.packName && sameUnit(unit, item.packName)) return qty * item.packSize;\n  if (item.countUnit && sameUnit(unit, item.countUnit)) return qty;\n  if (!norm(unit) && item.packSize === 1) return qty;\n  return null;\n}\n\n// Pick which approved documents count as \"received\", without counting a delivery twice.\n// A delivery note and the tax invoice for the same delivery both list the goods:\n// per order (or, with no order, per supplier and date) use delivery notes if there are any.\nfunction receivingDocs(invoiceRecs) {\n  const docs = invoiceRecs.map(r => ({\n    id: r.id, type: sel(r.fields['Doc Type']), status: sel(r.fields.Status), date: day(r.fields['Doc Date']),\n    order: (r.fields.Order || [])[0] || '', supplier: (r.fields.Supplier || [])[0] || '',\n  })).filter(d => OK_STATUSES.includes(d.status) && GOODS_TYPES.includes(d.type) && d.date != null && d.supplier);\n  const groups = {};\n  for (const d of docs) (groups[d.order || (d.supplier + '|' + d.date)] = groups[d.order || (d.supplier + '|' + d.date)] || []).push(d);\n  const keep = new Map();\n  for (const g of Object.values(groups)) {\n    const notes = g.filter(d => d.type === 'Delivery Note');\n    for (const d of (notes.length ? notes : g)) keep.set(d.id, d);\n  }\n  return keep;\n}\n\nfunction measureUsage(itemRecs, countRecs, invoiceRecs, lineRecs, todayIso, opts = {}) {\n  const windowDays = opts.windowDays || WINDOW_DAYS;\n  const minDays = opts.minDays || MIN_DAYS;\n  const minPairs = opts.minPairs || MIN_PAIRS;\n  const threshold = opts.threshold == null ? THRESHOLD : opts.threshold;\n  const today = day(todayIso);\n  const from = today - windowDays;\n\n  const docs = receivingDocs(invoiceRecs);\n  const received = {};     // itemId -> [{date, qty}]\n  const unconverted = {};  // itemId -> count of lines we could not convert\n  const items = {};\n  for (const r of itemRecs) {\n    const f = r.fields;\n    if (!f.Item) continue;\n    items[r.id] = { id: r.id, name: f.Item, current: num(f['Daily Usage']) || 0, packSize: num(f['Pack Size']) || 1,\n      packName: String(f['Pack Name'] || ''), countUnit: sel(f['Count Unit']), active: f.Active !== false };\n  }\n  for (const l of lineRecs) {\n    const doc = docs.get((l.fields.Invoice || [])[0]);\n    const it = items[(l.fields.Item || [])[0]];\n    if (!doc || !it) continue;\n    const q = toCountUnits(num(l.fields['Received Qty']) ?? num(l.fields.Qty), l.fields.Unit, it); // R2d: what was received, else what was written\n    if (q == null) { unconverted[it.id] = (unconverted[it.id] || 0) + 1; continue; }\n    (received[it.id] = received[it.id] || []).push({ date: doc.date, qty: q });\n  }\n\n  const counts = {};       // itemId -> [{date, qty}] one per day (last one wins)\n  for (const c of countRecs) {\n    const id = (c.fields.Item || [])[0]; const d = day(c.fields.Date); const q = num(c.fields.Qty);\n    if (!items[id] || d == null || q == null || d > today) continue;\n    const byDay = (counts[id] = counts[id] || {}); byDay[d] = q;\n  }\n\n  const results = [];\n  for (const it of Object.values(items)) {\n    if (!it.active) continue;\n    const series = Object.entries(counts[it.id] || {}).map(([d, q]) => ({ date: +d, qty: q })).sort((a, b) => a.date - b.date);\n    let used = 0, days = 0, pairs = 0, negatives = 0, recTotal = 0;\n    for (let i = 1; i < series.length; i++) {\n      const a = series[i - 1], b = series[i];\n      if (a.date < from) continue;\n      // deliveries that arrived after the earlier count, up to the day of the later count\n      const rec = (received[it.id] || []).filter(x => x.date > a.date && x.date <= b.date).reduce((s, x) => s + x.qty, 0);\n      const u = a.qty + rec - b.qty;\n      if (u < 0) { negatives++; continue; }   // more stock than possible: a document is missing or a count is wrong\n      used += u; days += b.date - a.date; pairs++; recTotal += rec;\n    }\n    const measured = days ? used / days : null;\n    const enough = days >= minDays && pairs >= minPairs;\n    const change = measured != null && it.current > 0 ? (measured - it.current) / it.current : null;\n    const suggest = enough && measured != null && (it.current === 0 ? measured > 0 : Math.abs(change) > threshold);\n    const notes = [];\n    if (!enough) notes.push('אין מספיק ספירות (' + days + ' ימים, ' + pairs + ' זוגות)');\n    if (negatives) notes.push(negatives + ' פערים שליליים: כנראה חסרה תעודת משלוח או ספירה שגויה');\n    if (unconverted[it.id]) notes.push(unconverted[it.id] + ' שורות במסמכים ביחידה לא מוכרת, לא נספרו');\n    results.push({ itemId: it.id, item: it.name, unit: it.countUnit, current: it.current,\n      measured: measured == null ? null : r1(measured), changePct: change == null ? null : Math.round(change * 100),\n      days, pairs, negatives, received: r1(recTotal), suggest,\n      period: iso(from) + '..' + iso(today), note: notes.join('; ') });\n  }\n  return results.sort((a, b) => (b.suggest - a.suggest) || Math.abs(b.changePct || 0) - Math.abs(a.changePct || 0));\n}\n\nfunction makeToken() {\n  const abc = 'abcdefghijkmnpqrstuvwxyz23456789';\n  let t = '';\n  for (let i = 0; i < 24; i++) t += abc[Math.floor(Math.random() * abc.length)];\n  return t;\n}\nconst esc = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\nconst pct = p => p == null ? 'חדש' : (p > 0 ? '+' : '') + p + '%';\n\nconst rest = $('Loop Restaurants').first().json.fields || {};\nconst cfg = $('Get Config').first().json.fields || {};\nconst all = n => $(n).all().map(i => i.json).filter(r => r && r.id);\nconst today = $now.setZone('Asia/Jerusalem').toISODate();\n\nconst results = measureUsage(all('Get Items'), all('Get Counts'), all('Get Invoices'), all('Get Lines'), today);\nconst existing = all('Get Open Suggestions');\n// a row already approved/rejected today is not reopened by a second run on the same day\nconst handled = new Set(existing.filter(r => sel(r.fields.Status) !== 'Pending').map(r => r.fields.Key));\nconst sug = results.filter(r => r.suggest && !handled.has(r.itemId + '|' + today));\n\nconst token = makeToken();\nconst keys = new Set(sug.map(s => s.itemId + '|' + today));\nconst items = new Set(sug.map(s => s.itemId));\nconst writes = sug.map(s => ({\n  Key: s.itemId + '|' + today, Suggestion: s.item + ' – ' + today, Item: [s.itemId],\n  Current: s.current, Measured: s.measured, 'Change %': s.changePct, Days: s.days, Pairs: s.pairs,\n  Received: s.received, Period: s.period, Note: s.note, Status: 'Pending', 'Run Date': today, Token: token,\n}));\n// older pending suggestions of the same items are replaced by this run\nfor (const r of existing) {\n  if (sel(r.fields.Status) === 'Pending' && r.fields.Key && !keys.has(r.fields.Key) && items.has((r.fields.Item || [])[0])) {\n    writes.push({ Key: r.fields.Key, Status: 'Superseded' });\n  }\n}\n\nconst link = String(cfg['n8n Base URL'] || '').replace(/\\/+$/, '') + PAGE_PATH + encodeURIComponent(rest.Code || '') + '?t=' + token;\nconst line = s => '• ' + esc(s.item) + ': היום ' + s.current + ', בפועל ' + s.measured + ' ' + esc(s.unit) + ' ליום (' + pct(s.changePct) + ')';\nconst message = sug.length\n  ? '<b>צריכה יומית: ' + sug.length + ' הצעות לעדכון</b>\\n' + esc(rest.Name || rest.Code) + '\\n\\n' +\n    sug.slice(0, 3).map(line).join('\\n') + (sug.length > 3 ? '\\nועוד ' + (sug.length - 3) + '…' : '') +\n    '\\n\\n<a href=\"' + esc(link) + '\">לבדיקה ואישור</a>\\nשום דבר לא משתנה בלי אישור.'\n  : '';\n\nreturn [{ json: { restaurant: rest.Code, count: sug.length, writes, message, results } }];\n"
+      }
+    },
+    {
+      "id": "54b5d939-3421-4a6c-aa18-24755352b444",
+      "name": "Any Suggestions?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2240,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "leftValue": "={{ $json.count }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "4534a0b2-5e96-40a0-a76c-ed9a14912082",
+      "name": "Rows To Write",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1.1,
+      "position": [
+        2464,
+        0
+      ],
+      "parameters": {
+        "fieldToSplitOut": "writes",
+        "options": {}
+      }
+    },
+    {
+      "id": "351ff344-20eb-414f-aea7-c655f59fe22d",
+      "name": "Upsert Suggestions",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        2688,
+        0
+      ],
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "resource": "record",
+        "operation": "upsert",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Loop Restaurants').first().json.fields?.['Base ID'] || 'none' }}"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ 'Usage Suggestions' }}"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "matchingColumns": [
+            "Key"
+          ],
+          "value": {},
+          "schema": [
+            {
+              "id": "Key",
+              "displayName": "Key",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Suggestion",
+              "displayName": "Suggestion",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Item",
+              "displayName": "Item",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "array",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Current",
+              "displayName": "Current",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Measured",
+              "displayName": "Measured",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Change %",
+              "displayName": "Change %",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Days",
+              "displayName": "Days",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Pairs",
+              "displayName": "Pairs",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Received",
+              "displayName": "Received",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Period",
+              "displayName": "Period",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Note",
+              "displayName": "Note",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Status",
+              "displayName": "Status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Run Date",
+              "displayName": "Run Date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Token",
+              "displayName": "Token",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ]
+        },
+        "options": {
+          "typecast": true
+        }
+      }
+    },
+    {
+      "id": "52082adb-6eaf-4be3-af46-15bd98913e8b",
+      "name": "Alert Suggestions",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        2912,
+        80
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "sendMessage",
+        "chatId": "={{ $('Get Config').first().json.fields?.['Alert Chat ID'] }}",
+        "text": "={{ $('Measure Usage').first().json.message }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "disable_web_page_preview": true,
+          "parse_mode": "HTML"
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "2e8c2741-b5a6-405e-918d-a88e9af4ad63",
+      "name": "Loop Restaurants",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        672,
+        144
+      ],
+      "parameters": {
+        "batchSize": 1,
+        "options": {}
+      }
+    },
+    {
+      "id": "8ef65cb3-4d19-4b40-8998-f0b0fb5c6fad",
+      "name": "Sticky Note af0fb15c",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1392,
+        224
+      ],
+      "parameters": {
+        "content": "## R3a – Usage Suggestions\nכל יום ראשון 06:40: לכל מסעדה פעילה מחשב צריכה יומית בפועל מספירות ומתעודות משלוח מאושרות (14 יום אחרונים).\nהבדל מעל 15% → שורה Pending ב-Usage Suggestions (טוקן אחד לריצה), והצעות קודמות של אותו פריט → Superseded.\nיש הצעות → טלגרם עם קישור ל-R3b. שום דבר לא משתנה ב-Items בלי אישור.",
+        "color": 4
+      }
+    },
+    {
+      "id": "7d579dbb-f7ab-4794-a76d-aba3cc27c7c4",
+      "name": "Get Settings",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        784,
+        400
+      ],
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "resource": "record",
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Loop Restaurants').first().json.fields?.['Base ID'] || 'none' }}"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "Settings"
+        },
+        "returnAll": false,
+        "limit": 1,
+        "options": {}
+      },
+      "alwaysOutputData": true,
+      "executeOnce": true
+    },
+    {
+      "id": "a0f9ac67-e406-44a3-95b9-c2871f1ffe4a",
+      "name": "Events Mode?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1008,
+        400
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "leftValue": "={{ $json.fields?.['Demand Mode'] === 'Events' }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "3159d228-a175-4d1d-9623-05190800021a",
+      "name": "Get PG Items",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        1232,
+        600
+      ],
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "resource": "record",
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Loop Restaurants').first().json.fields?.['Base ID'] || 'none' }}"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "Items"
+        },
+        "filterByFormula": "{Active}",
+        "returnAll": true,
+        "options": {}
+      },
+      "alwaysOutputData": true,
+      "executeOnce": true
+    },
+    {
+      "id": "aefc0f2a-d013-489b-970b-9f9874f32d18",
+      "name": "Get Usage History",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        1456,
+        600
+      ],
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "resource": "record",
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Loop Restaurants').first().json.fields?.['Base ID'] || 'none' }}"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ 'Usage History' }}"
+        },
+        "filterByFormula": "=AND({Quality} = 'OK', IS_AFTER({To}, '{{ $now.setZone('Asia/Jerusalem').minus({ days: 36 }).toISODate() }}'))",
+        "returnAll": true,
+        "options": {}
+      },
+      "alwaysOutputData": true,
+      "executeOnce": true
+    },
+    {
+      "id": "89152ef2-0070-4af4-b277-9378d69d232e",
+      "name": "Get PG Events",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        1680,
+        600
+      ],
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "resource": "record",
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Loop Restaurants').first().json.fields?.['Base ID'] || 'none' }}"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "Events"
+        },
+        "filterByFormula": "=IS_AFTER({Date}, '{{ $now.setZone('Asia/Jerusalem').minus({ days: 45 }).toISODate() }}')",
+        "returnAll": true,
+        "options": {}
+      },
+      "alwaysOutputData": true,
+      "executeOnce": true
+    },
+    {
+      "id": "67ae7372-4432-4bdc-a715-099be6cb83d2",
+      "name": "Get PG Suggestions",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        1904,
+        600
+      ],
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "resource": "record",
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Loop Restaurants').first().json.fields?.['Base ID'] || 'none' }}"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ 'Usage Suggestions' }}"
+        },
+        "filterByFormula": "=OR({Status} = 'Pending', DATETIME_FORMAT({Run Date}, 'YYYY-MM-DD') = '{{ $now.setZone('Asia/Jerusalem').toISODate() }}')",
+        "returnAll": true,
+        "options": {}
+      },
+      "alwaysOutputData": true,
+      "executeOnce": true
+    },
+    {
+      "id": "2f152879-d024-42cd-9863-526d8a103438",
+      "name": "Measure Per Guest",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2128,
+        600
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "// R3a, Events mode – usage per guest suggestions. From events_core.js (test_events.js) + glue (test_r3pg.js).\nconst DEFAULTS = {\n  defaultGuestsPct: 60,     // show without an estimate: % of Venue Capacity (Settings.Default Guests %)\n  minGuestsForSuggestion: 300,\n  minIntervalsForSuggestion: 3,\n  suggestChangePct: 15,\n  pastYearGraceDays: 30,    // \"23.11\" seen in December is still this year if within 30 days back\n};\n\nfunction addDays(isoDate, n) {\n  const d = new Date(isoDate + 'T00:00:00Z');\n  d.setUTCDate(d.getUTCDate() + n);\n  return d.toISOString().slice(0, 10);\n}\n\nfunction daysBetween(a, b) { return Math.round((new Date(b + 'T00:00:00Z') - new Date(a + 'T00:00:00Z')) / 86400000); }\n\nfunction isCount(v) {\n  return v !== null && v !== undefined && v !== '' && Number.isFinite(Number(v)) && Number(v) >= 0;\n}\n\n// settings: {venueCapacity, defaultGuestsPct}\n// Guests used for planning one event: actual (past) > expected > sold out = capacity > default % of capacity.\nfunction eventGuests(ev, settings, opts) {\n  const o = Object.assign({}, DEFAULTS, opts || {}, settings || {});\n  if (ev.siteStatus === 'Removed' || ev.cancelled) return { guests: 0, basis: 'removed' };\n  if (isCount(ev.actualGuests)) return { guests: Number(ev.actualGuests), basis: 'actual' };\n  if (isCount(ev.expectedGuests)) return { guests: Number(ev.expectedGuests), basis: 'expected' };\n  const cap = Number(o.venueCapacity) || 0;\n  if (ev.siteStatus === 'Sold Out' && cap) return { guests: cap, basis: 'sold out', assumed: true };\n  if (cap) return { guests: Math.round(cap * o.defaultGuestsPct / 100), basis: 'default', assumed: true };\n  return { guests: 0, basis: 'unknown', assumed: true };\n}\n\n// Keyed by the day the stock is needed. settings.prepLeadDays (Settings.Prep Lead Days, default 0):\n// prep for a show starts that many days before it, so its demand counts on that earlier day.\nfunction guestsByDay(events, settings, opts) {\n  const m = {};\n  const lead = Math.max(0, Number((settings || {}).prepLeadDays) || 0);\n  for (const ev of events || []) {\n    const g = eventGuests(ev, settings, opts);\n    const day = lead ? addDays(ev.date, -lead) : ev.date;\n    const d = (m[day] = m[day] || { guests: 0, events: [], assumed: [] });\n    d.guests += g.guests;\n    d.events.push({ title: ev.title, time: ev.time, guests: g.guests, basis: g.basis });\n    if (g.assumed) d.assumed.push(ev);\n  }\n  return m;\n}\n\n// Initial value at onboarding: purchases in the period (in count units) / guests in the period.\n// R4 gives Daily Usage = qty / periodDays, so qty = Daily Usage × periodDays.\nfunction initialPerGuest(dailyUsage, periodDays, guestsInPeriod) {\n  if (!(dailyUsage > 0) || !(periodDays > 0) || !(guestsInPeriod > 0)) return null;\n  return round(dailyUsage * periodDays / guestsInPeriod, 5);\n}\n\n// From Usage History rows (R5b, Quality OK) of one item: Used between counts vs guests in the same days.\n// interval days = From .. To-1 (same rule as R5b).\nfunction measuredPerGuest(rows, gByDay, opts) {\n  const o = Object.assign({}, DEFAULTS, opts || {});\n  let used = 0, guests = 0, days = 0, n = 0;\n  for (const r of rows || []) {\n    if (r.quality && r.quality !== 'OK') continue;\n    const len = daysBetween(r.from, r.to);\n    if (len <= 0) continue;\n    let g = 0;\n    for (let i = 0; i < len; i++) g += (gByDay[addDays(r.from, i)] || {}).guests || 0;\n    if (g <= 0) continue;\n    used += Number(r.used) || 0; guests += g; days += len; n++;\n  }\n  if (n < o.minIntervalsForSuggestion || guests < o.minGuestsForSuggestion) return { enough: false, intervals: n, guests };\n  const value = used / guests;\n  return { enough: true, perGuest: round(Math.max(value, 0), 5), intervals: n, guests, days };\n}\n\nfunction perGuestSuggestion(current, measured, opts) {\n  const o = Object.assign({}, DEFAULTS, opts || {});\n  if (!measured || !measured.enough) return null;\n  if (!(current > 0)) return { suggested: measured.perGuest, changePct: null };\n  const ch = (measured.perGuest - current) / current * 100;\n  if (Math.abs(ch) < o.suggestChangePct) return null;\n  return { suggested: measured.perGuest, changePct: round(ch, 1) };\n}\n\nfunction round(n, d) {\n  const f = Math.pow(10, d == null ? 2 : d);\n  return Math.round(n * f) / f;\n}\n\n// R3a (Events mode) glue: Usage per Guest suggestions and the one-time init. Pasted after events_core\n// (guestsByDay, measuredPerGuest, perGuestSuggestion, initialPerGuest).\nconst sel = v => (v && typeof v === 'object' && !Array.isArray(v)) ? v.name : (v || '');\nconst nn = v => (v === null || v === undefined || v === '' || !isFinite(Number(v))) ? null : Number(v);\nconst esc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\nconst HISTORY_DAYS = 35;   // Usage History intervals ending in the last 35 days\n\nfunction guestSettingsOf(settings) {\n  const s = { venueCapacity: Number(settings['Venue Capacity']) || 0, prepLeadDays: Number(settings['Prep Lead Days']) || 0 };\n  if (Number(settings['Default Guests %']) > 0) s.defaultGuestsPct = Number(settings['Default Guests %']);\n  return s;\n}\nfunction eventsOf(eventRecs) {\n  return eventRecs.filter(r => r && r.fields && r.fields.Date).map(r => ({ date: String(r.fields.Date).slice(0, 10), time: r.fields.Time || '',\n    title: r.fields.Title || r.fields.Event || '', siteStatus: sel(r.fields['Site Status']), expectedGuests: r.fields['Expected Guests'], actualGuests: r.fields['Actual Guests'] }));\n}\n// \"grams per guest\" for kg, \"ml per guest\" for liter: the per-guest values are small.\nfunction perGuestLabel(unit, v) {\n  if (v == null) return '–';\n  if (unit === 'ק\"ג') return Math.round(v * 1000 * 10) / 10 + ' גרם לאדם';\n  if (unit === 'ליטר') return Math.round(v * 1000 * 10) / 10 + ' מ\"ל לאדם';\n  return Math.round(v * 1000) / 1000 + ' ' + unit + ' לאדם';\n}\nfunction makeToken() {\n  const abc = 'abcdefghijkmnpqrstuvwxyz23456789';\n  let t = '';\n  for (let i = 0; i < 24; i++) t += abc[Math.floor(Math.random() * abc.length)];\n  return t;\n}\nfunction supersede(existing, keys, items) {\n  const out = [];\n  for (const r of existing) {\n    if (sel(r.fields.Status) === 'Pending' && sel(r.fields.Field) === 'Usage per Guest' && r.fields.Key && !keys.has(r.fields.Key) && items.has((r.fields.Item || [])[0])) out.push({ Key: r.fields.Key, Status: 'Superseded' });\n  }\n  return out;\n}\nfunction messageOf(title, restaurantName, sug, link, footer) {\n  if (!sug.length) return '';\n  // no current value (new item / init): only the suggested value\n  const line = s => '• ' + esc(s.item) + ': ' + (s.current > 0 ? 'היום ' + perGuestLabel(s.unit, s.current) + ', מוצע ' : 'מוצע ') + perGuestLabel(s.unit, s.suggested) + (s.changePct != null ? ' (' + (s.changePct > 0 ? '+' : '') + s.changePct + '%)' : '');\n  return '<b>' + title + ': ' + sug.length + ' הצעות</b>\\n' + esc(restaurantName) + '\\n\\n' + sug.slice(0, 3).map(line).join('\\n') +\n    (sug.length > 3 ? '\\nועוד ' + (sug.length - 3) + '…' : '') + '\\n\\n<a href=\"' + esc(link) + '\">לבדיקה ואישור</a>\\n' + footer;\n}\n\n// Weekly (Events mode): measured usage per guest from Usage History (OK rows) vs guests on the same days.\nfunction perGuestPlan(itemRecs, historyRecs, eventRecs, existingSug, settings, today, token, link, restaurantName) {\n  const g = guestsByDay(eventsOf(eventRecs), guestSettingsOf(settings));\n  const byItem = {};\n  for (const h of historyRecs) {\n    const id = (h.fields.Item || [])[0];\n    if (!id || !h.fields.From || !h.fields.To) continue;\n    (byItem[id] = byItem[id] || []).push({ from: String(h.fields.From).slice(0, 10), to: String(h.fields.To).slice(0, 10), used: nn(h.fields.Used), quality: sel(h.fields.Quality) || 'OK' });\n  }\n  const handled = new Set(existingSug.filter(r => sel(r.fields.Status) !== 'Pending').map(r => r.fields.Key));\n  const sug = [];\n  const results = [];\n  for (const r of itemRecs) {\n    const f = r.fields || {};\n    if (!f.Item || f.Active === false) continue;\n    const current = nn(f['Usage per Guest']) || 0;\n    const m = measuredPerGuest(byItem[r.id] || [], g);\n    const s = perGuestSuggestion(current, m);\n    results.push({ itemId: r.id, item: f.Item, intervals: m.intervals, guests: m.guests, measured: m.perGuest ?? null, suggest: !!s });\n    if (!s || handled.has(r.id + '|' + today + '|guest')) continue;\n    sug.push({ itemId: r.id, item: f.Item, unit: sel(f['Count Unit']), current, suggested: s.suggested, changePct: s.changePct, m });\n  }\n  const keys = new Set(sug.map(s => s.itemId + '|' + today + '|guest'));\n  const writes = sug.map(s => ({\n    Key: s.itemId + '|' + today + '|guest', Suggestion: s.item + ' – לאדם – ' + today, Item: [s.itemId], Field: 'Usage per Guest',\n    Current: s.current, Measured: s.suggested, 'Change %': s.changePct, Days: s.m.days, Pairs: s.m.intervals,\n    Period: addDays(today, -HISTORY_DAYS) + '..' + today, Note: s.m.guests + ' אנשים ב-' + s.m.intervals + ' מרווחי ספירה (' + s.m.days + ' ימים)',\n    Status: 'Pending', 'Run Date': today, Token: token,\n  })).concat(supersede(existingSug, keys, new Set(sug.map(s => s.itemId))));\n  return { count: sug.length, writes, results,\n    message: messageOf('צריכה לאדם', restaurantName, sug, link, 'לפי ספירות וכמות האנשים בהופעות. שום דבר לא משתנה בלי אישור.') };\n}\n\n// One-time init (manual): Daily Usage (from R4) × days of the approved onboarding period ÷ guests in that period.\n// periodText: Onboarding Batches.Period of the approved batch, e.g. \"04/10–31/10, 28 ימים\".\nfunction initPlan(itemRecs, existingSug, periodText, guestsInPeriod, today, token, link, restaurantName) {\n  const days = Number((String(periodText || '').match(/(\\d+)\\s*ימים/) || [])[1]) || 0;\n  const guests = Number(guestsInPeriod) || 0;\n  if (!days || !(guests > 0)) return { ok: false, error: 'חסר: ' + (!days ? 'תקופת קליטה מאושרת (Onboarding Batches.Period)' : '') + (!days && !(guests > 0) ? ' ו' : '') + (!(guests > 0) ? 'כמות אנשים בתקופה' : ''), count: 0, writes: [], message: '' };\n  const handled = new Set(existingSug.filter(r => sel(r.fields.Status) !== 'Pending').map(r => r.fields.Key));\n  const sug = [];\n  for (const r of itemRecs) {\n    const f = r.fields || {};\n    if (!f.Item || f.Active === false || nn(f['Usage per Guest']) > 0) continue;\n    const v = initialPerGuest(nn(f['Daily Usage']), days, guests);\n    if (v == null || handled.has(r.id + '|' + today + '|guest')) continue;\n    sug.push({ itemId: r.id, item: f.Item, unit: sel(f['Count Unit']), current: 0, suggested: v, changePct: null, dailyUsage: nn(f['Daily Usage']) });\n  }\n  const keys = new Set(sug.map(s => s.itemId + '|' + today + '|guest'));\n  const writes = sug.map(s => ({\n    Key: s.itemId + '|' + today + '|guest', Suggestion: s.item + ' – לאדם (התחלה) – ' + today, Item: [s.itemId], Field: 'Usage per Guest',\n    Current: 0, Measured: s.suggested, Days: days, Period: String(periodText || ''),\n    Note: 'ערך התחלתי: צריכה יומית ' + s.dailyUsage + ' × ' + days + ' ימים ÷ ' + guests + ' אנשים בתקופה',\n    Status: 'Pending', 'Run Date': today, Token: token,\n  })).concat(supersede(existingSug, keys, new Set(sug.map(s => s.itemId))));\n  return { ok: true, count: sug.length, writes, days, guests,\n    message: messageOf('צריכה לאדם, ערכים התחלתיים', restaurantName, sug, link, 'מהצריכה היומית בתקופת הקליטה. שום דבר לא משתנה בלי אישור.') };\n}\n\n// R3b page. A webhook with a path parameter is served under its webhookId (node \"Open Usage Page\" in R3b).\nconst PAGE_PATH = '/webhook/YOUR_USAGE_PAGE_WEBHOOK_ID/pilot-usage/';\nconst all = n => $(n).all().map(i => i.json).filter(r => r && r.id);\nconst today = $now.setZone('Asia/Jerusalem').toISODate();\nconst token = makeToken();\nconst rest = $('Loop Restaurants').first().json.fields || {};\nconst cfg = $('Get Config').first().json.fields || {};\nconst settings = $('Get Settings').first().json.fields || {};\nconst link = String(cfg['n8n Base URL'] || '').replace(/\\/+$/, '') + PAGE_PATH + encodeURIComponent(rest.Code || '') + '?t=' + token;\nconst o = perGuestPlan(all('Get PG Items'), all('Get Usage History'), all('Get PG Events'), all('Get PG Suggestions'), settings, today, token, link, settings['Business Name'] || rest.Name || rest.Code || '');\nreturn [{ json: Object.assign({ restaurant: rest.Code }, o) }];\n"
+      }
+    },
+    {
+      "id": "48a05436-aae4-4b54-8a2d-7540cdc95c71",
+      "name": "Any PG Suggestions?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2352,
+        600
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "leftValue": "={{ $json.writes.length }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "0e8e5f6f-0071-4d65-98ad-112b88b9ba26",
+      "name": "PG Rows",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1.1,
+      "position": [
+        2576,
+        560
+      ],
+      "parameters": {
+        "fieldToSplitOut": "writes",
+        "options": {}
+      }
+    },
+    {
+      "id": "cf66ce71-f9e0-4ac2-9155-520183570613",
+      "name": "Upsert PG Suggestions",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        2800,
+        560
+      ],
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "resource": "record",
+        "operation": "upsert",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Loop Restaurants').first().json.fields?.['Base ID'] || 'none' }}"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ 'Usage Suggestions' }}"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "matchingColumns": [
+            "Key"
+          ],
+          "value": {},
+          "schema": []
+        },
+        "options": {
+          "typecast": true
+        }
+      }
+    },
+    {
+      "id": "9d410c00-63c9-45d9-98a2-2fe6d3cbff55",
+      "name": "Alert PG Suggestions",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        3024,
+        560
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "sendMessage",
+        "chatId": "={{ $('Get Config').first().json.fields?.['Alert Chat ID'] }}",
+        "text": "={{ $('Measure Per Guest').first().json.message }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "disable_web_page_preview": true,
+          "parse_mode": "HTML"
+        }
+      },
+      "onError": "continueRegularOutput",
+      "executeOnce": true
+    },
+    {
+      "id": "17d56f41-8d8d-4eed-8eaf-3253e59ccaec",
+      "name": "Init Input",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        224,
+        1000
+      ],
+      "parameters": {
+        "mode": "manual",
+        "includeOtherFields": false,
+        "options": {},
+        "assignments": {
+          "assignments": [
+            {
+              "id": "i1",
+              "name": "restaurant",
+              "type": "string",
+              "value": "={{ String($json.restaurant ?? '').trim().toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 40) }}"
+            },
+            {
+              "id": "i2",
+              "name": "guestsInPeriod",
+              "type": "number",
+              "value": "={{ Number($json.guests) > 0 ? Math.round(Number($json.guests)) : 0 }}"
+            }
+          ]
+        }
+      },
+      "notes": "למלא לפני הרצה: קוד המסעדה, וכמה אנשים היו בתקופת הקליטה של R4 (מהמועדון)."
+    },
+    {
+      "id": "8c51751a-990b-4ef1-890d-5f1135d5827f",
+      "name": "Init Config",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        448,
+        1000
+      ],
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "resource": "record",
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_DIRECTORY_BASE_ID"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "Config"
+        },
+        "returnAll": false,
+        "limit": 1,
+        "options": {}
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "410bc005-d3e6-4859-8a34-91849c4d61e8",
+      "name": "Find Init Restaurant",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        672,
+        1000
+      ],
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "resource": "record",
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_DIRECTORY_BASE_ID"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "Restaurants"
+        },
+        "filterByFormula": "=AND({Active}, {Base ID} != '', {Code} = '{{ String($('Init Input').first().json.restaurant || '').toLowerCase().replace(/[^a-z0-9-]/g, '') || 'none' }}')",
+        "returnAll": false,
+        "limit": 1,
+        "options": {}
+      },
+      "alwaysOutputData": true,
+      "executeOnce": true
+    },
+    {
+      "id": "6a21e623-7c71-4126-bd62-ec6d2abc6808",
+      "name": "Init Items",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        896,
+        1000
+      ],
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "resource": "record",
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Find Init Restaurant').first().json.fields?.['Base ID'] || 'none' }}"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "Items"
+        },
+        "filterByFormula": "{Active}",
+        "returnAll": true,
+        "options": {}
+      },
+      "alwaysOutputData": true,
+      "executeOnce": true
+    },
+    {
+      "id": "1d13839e-920c-48cd-8b1a-6e1c2431d3d2",
+      "name": "Init Batch",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        1120,
+        1000
+      ],
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "resource": "record",
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Find Init Restaurant').first().json.fields?.['Base ID'] || 'none' }}"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ 'Onboarding Batches' }}"
+        },
+        "filterByFormula": "{Status} = 'Approved'",
+        "returnAll": true,
+        "options": {}
+      },
+      "alwaysOutputData": true,
+      "executeOnce": true
+    },
+    {
+      "id": "7231c7f0-b1d0-46eb-9d02-36154b522383",
+      "name": "Init Suggestions",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        1344,
+        1000
+      ],
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "resource": "record",
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Find Init Restaurant').first().json.fields?.['Base ID'] || 'none' }}"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ 'Usage Suggestions' }}"
+        },
+        "filterByFormula": "=OR({Status} = 'Pending', DATETIME_FORMAT({Run Date}, 'YYYY-MM-DD') = '{{ $now.setZone('Asia/Jerusalem').toISODate() }}')",
+        "returnAll": true,
+        "options": {}
+      },
+      "alwaysOutputData": true,
+      "executeOnce": true
+    },
+    {
+      "id": "cd95fe7e-7b97-44b0-9c1b-3bcff21942be",
+      "name": "Init Plan",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1568,
+        1000
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "// R3a, Events mode – one-time initial usage per guest. From events_core.js (test_events.js) + glue (test_r3pg.js).\nconst DEFAULTS = {\n  defaultGuestsPct: 60,     // show without an estimate: % of Venue Capacity (Settings.Default Guests %)\n  minGuestsForSuggestion: 300,\n  minIntervalsForSuggestion: 3,\n  suggestChangePct: 15,\n  pastYearGraceDays: 30,    // \"23.11\" seen in December is still this year if within 30 days back\n};\n\nfunction addDays(isoDate, n) {\n  const d = new Date(isoDate + 'T00:00:00Z');\n  d.setUTCDate(d.getUTCDate() + n);\n  return d.toISOString().slice(0, 10);\n}\n\nfunction daysBetween(a, b) { return Math.round((new Date(b + 'T00:00:00Z') - new Date(a + 'T00:00:00Z')) / 86400000); }\n\nfunction isCount(v) {\n  return v !== null && v !== undefined && v !== '' && Number.isFinite(Number(v)) && Number(v) >= 0;\n}\n\n// settings: {venueCapacity, defaultGuestsPct}\n// Guests used for planning one event: actual (past) > expected > sold out = capacity > default % of capacity.\nfunction eventGuests(ev, settings, opts) {\n  const o = Object.assign({}, DEFAULTS, opts || {}, settings || {});\n  if (ev.siteStatus === 'Removed' || ev.cancelled) return { guests: 0, basis: 'removed' };\n  if (isCount(ev.actualGuests)) return { guests: Number(ev.actualGuests), basis: 'actual' };\n  if (isCount(ev.expectedGuests)) return { guests: Number(ev.expectedGuests), basis: 'expected' };\n  const cap = Number(o.venueCapacity) || 0;\n  if (ev.siteStatus === 'Sold Out' && cap) return { guests: cap, basis: 'sold out', assumed: true };\n  if (cap) return { guests: Math.round(cap * o.defaultGuestsPct / 100), basis: 'default', assumed: true };\n  return { guests: 0, basis: 'unknown', assumed: true };\n}\n\n// Keyed by the day the stock is needed. settings.prepLeadDays (Settings.Prep Lead Days, default 0):\n// prep for a show starts that many days before it, so its demand counts on that earlier day.\nfunction guestsByDay(events, settings, opts) {\n  const m = {};\n  const lead = Math.max(0, Number((settings || {}).prepLeadDays) || 0);\n  for (const ev of events || []) {\n    const g = eventGuests(ev, settings, opts);\n    const day = lead ? addDays(ev.date, -lead) : ev.date;\n    const d = (m[day] = m[day] || { guests: 0, events: [], assumed: [] });\n    d.guests += g.guests;\n    d.events.push({ title: ev.title, time: ev.time, guests: g.guests, basis: g.basis });\n    if (g.assumed) d.assumed.push(ev);\n  }\n  return m;\n}\n\n// Initial value at onboarding: purchases in the period (in count units) / guests in the period.\n// R4 gives Daily Usage = qty / periodDays, so qty = Daily Usage × periodDays.\nfunction initialPerGuest(dailyUsage, periodDays, guestsInPeriod) {\n  if (!(dailyUsage > 0) || !(periodDays > 0) || !(guestsInPeriod > 0)) return null;\n  return round(dailyUsage * periodDays / guestsInPeriod, 5);\n}\n\n// From Usage History rows (R5b, Quality OK) of one item: Used between counts vs guests in the same days.\n// interval days = From .. To-1 (same rule as R5b).\nfunction measuredPerGuest(rows, gByDay, opts) {\n  const o = Object.assign({}, DEFAULTS, opts || {});\n  let used = 0, guests = 0, days = 0, n = 0;\n  for (const r of rows || []) {\n    if (r.quality && r.quality !== 'OK') continue;\n    const len = daysBetween(r.from, r.to);\n    if (len <= 0) continue;\n    let g = 0;\n    for (let i = 0; i < len; i++) g += (gByDay[addDays(r.from, i)] || {}).guests || 0;\n    if (g <= 0) continue;\n    used += Number(r.used) || 0; guests += g; days += len; n++;\n  }\n  if (n < o.minIntervalsForSuggestion || guests < o.minGuestsForSuggestion) return { enough: false, intervals: n, guests };\n  const value = used / guests;\n  return { enough: true, perGuest: round(Math.max(value, 0), 5), intervals: n, guests, days };\n}\n\nfunction perGuestSuggestion(current, measured, opts) {\n  const o = Object.assign({}, DEFAULTS, opts || {});\n  if (!measured || !measured.enough) return null;\n  if (!(current > 0)) return { suggested: measured.perGuest, changePct: null };\n  const ch = (measured.perGuest - current) / current * 100;\n  if (Math.abs(ch) < o.suggestChangePct) return null;\n  return { suggested: measured.perGuest, changePct: round(ch, 1) };\n}\n\nfunction round(n, d) {\n  const f = Math.pow(10, d == null ? 2 : d);\n  return Math.round(n * f) / f;\n}\n\n// R3a (Events mode) glue: Usage per Guest suggestions and the one-time init. Pasted after events_core\n// (guestsByDay, measuredPerGuest, perGuestSuggestion, initialPerGuest).\nconst sel = v => (v && typeof v === 'object' && !Array.isArray(v)) ? v.name : (v || '');\nconst nn = v => (v === null || v === undefined || v === '' || !isFinite(Number(v))) ? null : Number(v);\nconst esc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\nconst HISTORY_DAYS = 35;   // Usage History intervals ending in the last 35 days\n\nfunction guestSettingsOf(settings) {\n  const s = { venueCapacity: Number(settings['Venue Capacity']) || 0, prepLeadDays: Number(settings['Prep Lead Days']) || 0 };\n  if (Number(settings['Default Guests %']) > 0) s.defaultGuestsPct = Number(settings['Default Guests %']);\n  return s;\n}\nfunction eventsOf(eventRecs) {\n  return eventRecs.filter(r => r && r.fields && r.fields.Date).map(r => ({ date: String(r.fields.Date).slice(0, 10), time: r.fields.Time || '',\n    title: r.fields.Title || r.fields.Event || '', siteStatus: sel(r.fields['Site Status']), expectedGuests: r.fields['Expected Guests'], actualGuests: r.fields['Actual Guests'] }));\n}\n// \"grams per guest\" for kg, \"ml per guest\" for liter: the per-guest values are small.\nfunction perGuestLabel(unit, v) {\n  if (v == null) return '–';\n  if (unit === 'ק\"ג') return Math.round(v * 1000 * 10) / 10 + ' גרם לאדם';\n  if (unit === 'ליטר') return Math.round(v * 1000 * 10) / 10 + ' מ\"ל לאדם';\n  return Math.round(v * 1000) / 1000 + ' ' + unit + ' לאדם';\n}\nfunction makeToken() {\n  const abc = 'abcdefghijkmnpqrstuvwxyz23456789';\n  let t = '';\n  for (let i = 0; i < 24; i++) t += abc[Math.floor(Math.random() * abc.length)];\n  return t;\n}\nfunction supersede(existing, keys, items) {\n  const out = [];\n  for (const r of existing) {\n    if (sel(r.fields.Status) === 'Pending' && sel(r.fields.Field) === 'Usage per Guest' && r.fields.Key && !keys.has(r.fields.Key) && items.has((r.fields.Item || [])[0])) out.push({ Key: r.fields.Key, Status: 'Superseded' });\n  }\n  return out;\n}\nfunction messageOf(title, restaurantName, sug, link, footer) {\n  if (!sug.length) return '';\n  // no current value (new item / init): only the suggested value\n  const line = s => '• ' + esc(s.item) + ': ' + (s.current > 0 ? 'היום ' + perGuestLabel(s.unit, s.current) + ', מוצע ' : 'מוצע ') + perGuestLabel(s.unit, s.suggested) + (s.changePct != null ? ' (' + (s.changePct > 0 ? '+' : '') + s.changePct + '%)' : '');\n  return '<b>' + title + ': ' + sug.length + ' הצעות</b>\\n' + esc(restaurantName) + '\\n\\n' + sug.slice(0, 3).map(line).join('\\n') +\n    (sug.length > 3 ? '\\nועוד ' + (sug.length - 3) + '…' : '') + '\\n\\n<a href=\"' + esc(link) + '\">לבדיקה ואישור</a>\\n' + footer;\n}\n\n// Weekly (Events mode): measured usage per guest from Usage History (OK rows) vs guests on the same days.\nfunction perGuestPlan(itemRecs, historyRecs, eventRecs, existingSug, settings, today, token, link, restaurantName) {\n  const g = guestsByDay(eventsOf(eventRecs), guestSettingsOf(settings));\n  const byItem = {};\n  for (const h of historyRecs) {\n    const id = (h.fields.Item || [])[0];\n    if (!id || !h.fields.From || !h.fields.To) continue;\n    (byItem[id] = byItem[id] || []).push({ from: String(h.fields.From).slice(0, 10), to: String(h.fields.To).slice(0, 10), used: nn(h.fields.Used), quality: sel(h.fields.Quality) || 'OK' });\n  }\n  const handled = new Set(existingSug.filter(r => sel(r.fields.Status) !== 'Pending').map(r => r.fields.Key));\n  const sug = [];\n  const results = [];\n  for (const r of itemRecs) {\n    const f = r.fields || {};\n    if (!f.Item || f.Active === false) continue;\n    const current = nn(f['Usage per Guest']) || 0;\n    const m = measuredPerGuest(byItem[r.id] || [], g);\n    const s = perGuestSuggestion(current, m);\n    results.push({ itemId: r.id, item: f.Item, intervals: m.intervals, guests: m.guests, measured: m.perGuest ?? null, suggest: !!s });\n    if (!s || handled.has(r.id + '|' + today + '|guest')) continue;\n    sug.push({ itemId: r.id, item: f.Item, unit: sel(f['Count Unit']), current, suggested: s.suggested, changePct: s.changePct, m });\n  }\n  const keys = new Set(sug.map(s => s.itemId + '|' + today + '|guest'));\n  const writes = sug.map(s => ({\n    Key: s.itemId + '|' + today + '|guest', Suggestion: s.item + ' – לאדם – ' + today, Item: [s.itemId], Field: 'Usage per Guest',\n    Current: s.current, Measured: s.suggested, 'Change %': s.changePct, Days: s.m.days, Pairs: s.m.intervals,\n    Period: addDays(today, -HISTORY_DAYS) + '..' + today, Note: s.m.guests + ' אנשים ב-' + s.m.intervals + ' מרווחי ספירה (' + s.m.days + ' ימים)',\n    Status: 'Pending', 'Run Date': today, Token: token,\n  })).concat(supersede(existingSug, keys, new Set(sug.map(s => s.itemId))));\n  return { count: sug.length, writes, results,\n    message: messageOf('צריכה לאדם', restaurantName, sug, link, 'לפי ספירות וכמות האנשים בהופעות. שום דבר לא משתנה בלי אישור.') };\n}\n\n// One-time init (manual): Daily Usage (from R4) × days of the approved onboarding period ÷ guests in that period.\n// periodText: Onboarding Batches.Period of the approved batch, e.g. \"04/10–31/10, 28 ימים\".\nfunction initPlan(itemRecs, existingSug, periodText, guestsInPeriod, today, token, link, restaurantName) {\n  const days = Number((String(periodText || '').match(/(\\d+)\\s*ימים/) || [])[1]) || 0;\n  const guests = Number(guestsInPeriod) || 0;\n  if (!days || !(guests > 0)) return { ok: false, error: 'חסר: ' + (!days ? 'תקופת קליטה מאושרת (Onboarding Batches.Period)' : '') + (!days && !(guests > 0) ? ' ו' : '') + (!(guests > 0) ? 'כמות אנשים בתקופה' : ''), count: 0, writes: [], message: '' };\n  const handled = new Set(existingSug.filter(r => sel(r.fields.Status) !== 'Pending').map(r => r.fields.Key));\n  const sug = [];\n  for (const r of itemRecs) {\n    const f = r.fields || {};\n    if (!f.Item || f.Active === false || nn(f['Usage per Guest']) > 0) continue;\n    const v = initialPerGuest(nn(f['Daily Usage']), days, guests);\n    if (v == null || handled.has(r.id + '|' + today + '|guest')) continue;\n    sug.push({ itemId: r.id, item: f.Item, unit: sel(f['Count Unit']), current: 0, suggested: v, changePct: null, dailyUsage: nn(f['Daily Usage']) });\n  }\n  const keys = new Set(sug.map(s => s.itemId + '|' + today + '|guest'));\n  const writes = sug.map(s => ({\n    Key: s.itemId + '|' + today + '|guest', Suggestion: s.item + ' – לאדם (התחלה) – ' + today, Item: [s.itemId], Field: 'Usage per Guest',\n    Current: 0, Measured: s.suggested, Days: days, Period: String(periodText || ''),\n    Note: 'ערך התחלתי: צריכה יומית ' + s.dailyUsage + ' × ' + days + ' ימים ÷ ' + guests + ' אנשים בתקופה',\n    Status: 'Pending', 'Run Date': today, Token: token,\n  })).concat(supersede(existingSug, keys, new Set(sug.map(s => s.itemId))));\n  return { ok: true, count: sug.length, writes, days, guests,\n    message: messageOf('צריכה לאדם, ערכים התחלתיים', restaurantName, sug, link, 'מהצריכה היומית בתקופת הקליטה. שום דבר לא משתנה בלי אישור.') };\n}\n\n// R3b page. A webhook with a path parameter is served under its webhookId (node \"Open Usage Page\" in R3b).\nconst PAGE_PATH = '/webhook/YOUR_USAGE_PAGE_WEBHOOK_ID/pilot-usage/';\nconst all = n => $(n).all().map(i => i.json).filter(r => r && r.id);\nconst today = $now.setZone('Asia/Jerusalem').toISODate();\nconst token = makeToken();\nconst input = $('Init Input').first().json;\nconst rest = $('Find Init Restaurant').first().json.fields || {};\nconst cfg = $('Init Config').first().json.fields || {};\n// the most recently approved onboarding batch (R4)\nconst batch = all('Init Batch').sort((a, b) => String(b.fields['Approved At'] || '').localeCompare(String(a.fields['Approved At'] || '')))[0];\nconst link = String(cfg['n8n Base URL'] || '').replace(/\\/+$/, '') + PAGE_PATH + encodeURIComponent(rest.Code || '') + '?t=' + token;\nconst o = initPlan(all('Init Items'), all('Init Suggestions'), batch ? batch.fields.Period : '', input.guestsInPeriod, today, token, link, rest.Name || rest.Code || '');\nreturn [{ json: Object.assign({ restaurant: rest.Code, period: batch ? batch.fields.Period : '' }, o) }];\n"
+      }
+    },
+    {
+      "id": "3f79b602-76b3-44ca-87a2-dbfaa3f8907f",
+      "name": "Init OK?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1792,
+        1000
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "leftValue": "={{ $json.ok && $json.writes.length > 0 }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "d1bf2dd6-016b-411a-8afd-c5edec94dfe1",
+      "name": "Init Rows",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1.1,
+      "position": [
+        2016,
+        960
+      ],
+      "parameters": {
+        "fieldToSplitOut": "writes",
+        "options": {}
+      }
+    },
+    {
+      "id": "00f0b7db-bc58-4059-b28a-dbfd3cfd5310",
+      "name": "Upsert Init Suggestions",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        2240,
+        960
+      ],
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "resource": "record",
+        "operation": "upsert",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Find Init Restaurant').first().json.fields?.['Base ID'] || 'none' }}"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ 'Usage Suggestions' }}"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "matchingColumns": [
+            "Key"
+          ],
+          "value": {},
+          "schema": []
+        },
+        "options": {
+          "typecast": true
+        }
+      }
+    },
+    {
+      "id": "481453c4-7260-4add-9124-a4bc783f0aa0",
+      "name": "Alert Init",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        2464,
+        960
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "sendMessage",
+        "chatId": "={{ $('Init Config').first().json.fields?.['Alert Chat ID'] }}",
+        "text": "={{ $('Init Plan').first().json.message }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "disable_web_page_preview": true,
+          "parse_mode": "HTML"
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "9dace033-8a57-480f-8b80-670da4054ddc",
+      "name": "Init Not Possible",
+      "type": "n8n-nodes-base.stopAndError",
+      "typeVersion": 1,
+      "position": [
+        2016,
+        1120
+      ],
+      "parameters": {
+        "errorType": "errorMessage",
+        "errorMessage": "={{ $json.error || 'אין פריטים עם Daily Usage ובלי Usage per Guest. לא נכתב כלום.' }}"
+      }
+    },
+    {
+      "id": "015cc1d6-62f7-44be-a921-1a70415d8675",
+      "name": "Init Per Guest Form",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.6,
+      "position": [
+        0,
+        1000
+      ],
+      "parameters": {
+        "authentication": "n8nUserAuth",
+        "formTitle": "צריכה לאדם – ערכים התחלתיים",
+        "formDescription": "הרצה חד-פעמית למסעדה במצב הופעות: Daily Usage × ימי תקופת הקליטה המאושרת (R4) ÷ כמות האנשים בתקופה. נכתב כהצעה לאישור בדף R3b, לא ישר ל-Items.",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "קוד מסעדה",
+              "fieldName": "restaurant",
+              "fieldType": "text",
+              "placeholder": "pilot",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "כמה אנשים היו בתקופת הקליטה (מהמועדון)",
+              "fieldName": "guests",
+              "fieldType": "number",
+              "requiredField": true
+            }
+          ]
+        },
+        "responseMode": "onReceived",
+        "options": {
+          "path": "pilot-guest-init",
+          "buttonLabel": "חישוב",
+          "appendAttribution": false,
+          "respondWithOptions": {
+            "values": {
+              "respondWith": "text",
+              "formSubmittedText": "ההצעות נבנות. קישור לאישור יישלח בטלגרם."
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "c1d4ad41-0a70-43ff-af07-fd496a2cabe8",
+      "name": "Restaurant Found?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        880,
+        1000
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "leftValue": "={{ !!$json.id && $('Init Input').first().json.guestsInPeriod > 0 }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "74e600cb-8c58-4bd4-a1dc-ef9734128b5c",
+      "name": "Bad Init Input",
+      "type": "n8n-nodes-base.stopAndError",
+      "typeVersion": 1,
+      "position": [
+        1100,
+        1200
+      ],
+      "parameters": {
+        "errorType": "errorMessage",
+        "errorMessage": "={{ !$json.id ? 'לא נמצאה מסעדה פעילה עם הקוד \"' + $('Init Input').first().json.restaurant + '\". לא נכתב כלום.' : 'כמות האנשים בתקופה צריכה להיות מספר חיובי. לא נכתב כלום.' }}"
+      }
+    }
+  ],
+  "connections": {
+    "Sunday 06:40": {
+      "main": [
+        [
+          {
+            "node": "Get Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Config": {
+      "main": [
+        [
+          {
+            "node": "Get Active Restaurants",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run Now (test)": {
+      "main": [
+        [
+          {
+            "node": "Get Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Active Restaurants": {
+      "main": [
+        [
+          {
+            "node": "Loop Restaurants",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Items": {
+      "main": [
+        [
+          {
+            "node": "Get Counts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Counts": {
+      "main": [
+        [
+          {
+            "node": "Get Invoices",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Invoices": {
+      "main": [
+        [
+          {
+            "node": "Get Lines",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Lines": {
+      "main": [
+        [
+          {
+            "node": "Get Open Suggestions",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Open Suggestions": {
+      "main": [
+        [
+          {
+            "node": "Measure Usage",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Measure Usage": {
+      "main": [
+        [
+          {
+            "node": "Any Suggestions?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Any Suggestions?": {
+      "main": [
+        [
+          {
+            "node": "Rows To Write",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Loop Restaurants",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Rows To Write": {
+      "main": [
+        [
+          {
+            "node": "Upsert Suggestions",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upsert Suggestions": {
+      "main": [
+        [
+          {
+            "node": "Alert Suggestions",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Alert Suggestions": {
+      "main": [
+        [
+          {
+            "node": "Loop Restaurants",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Loop Restaurants": {
+      "main": [
+        null,
+        [
+          {
+            "node": "Get Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Settings": {
+      "main": [
+        [
+          {
+            "node": "Events Mode?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Events Mode?": {
+      "main": [
+        [
+          {
+            "node": "Get PG Items",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Get Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get PG Items": {
+      "main": [
+        [
+          {
+            "node": "Get Usage History",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Usage History": {
+      "main": [
+        [
+          {
+            "node": "Get PG Events",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get PG Events": {
+      "main": [
+        [
+          {
+            "node": "Get PG Suggestions",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get PG Suggestions": {
+      "main": [
+        [
+          {
+            "node": "Measure Per Guest",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Measure Per Guest": {
+      "main": [
+        [
+          {
+            "node": "Any PG Suggestions?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Any PG Suggestions?": {
+      "main": [
+        [
+          {
+            "node": "PG Rows",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Loop Restaurants",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "PG Rows": {
+      "main": [
+        [
+          {
+            "node": "Upsert PG Suggestions",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upsert PG Suggestions": {
+      "main": [
+        [
+          {
+            "node": "Alert PG Suggestions",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Alert PG Suggestions": {
+      "main": [
+        [
+          {
+            "node": "Loop Restaurants",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Init Input": {
+      "main": [
+        [
+          {
+            "node": "Init Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Init Config": {
+      "main": [
+        [
+          {
+            "node": "Find Init Restaurant",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Init Items": {
+      "main": [
+        [
+          {
+            "node": "Init Batch",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Init Batch": {
+      "main": [
+        [
+          {
+            "node": "Init Suggestions",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Init Suggestions": {
+      "main": [
+        [
+          {
+            "node": "Init Plan",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Init Plan": {
+      "main": [
+        [
+          {
+            "node": "Init OK?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Init OK?": {
+      "main": [
+        [
+          {
+            "node": "Init Rows",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Init Not Possible",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Init Rows": {
+      "main": [
+        [
+          {
+            "node": "Upsert Init Suggestions",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upsert Init Suggestions": {
+      "main": [
+        [
+          {
+            "node": "Alert Init",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Init Per Guest Form": {
+      "main": [
+        [
+          {
+            "node": "Init Input",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find Init Restaurant": {
+      "main": [
+        [
+          {
+            "node": "Restaurant Found?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Restaurant Found?": {
+      "main": [
+        [
+          {
+            "node": "Init Items",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Bad Init Input",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Jerusalem"
+  },
+  "pinData": {}
+}

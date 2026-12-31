@@ -1,0 +1,1811 @@
+{
+  "name": "R6a - Price Check",
+  "nodes": [
+    {
+      "id": "f5e83f9a-78bf-49c5-816a-5e98464afaa1",
+      "name": "From Approval",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        -300
+      ],
+      "parameters": {
+        "inputSource": "workflowInputs",
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "restaurant",
+              "type": "string"
+            },
+            {
+              "name": "baseId",
+              "type": "string"
+            },
+            {
+              "name": "invoiceId",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "20bbac76-1669-49b1-8483-9033be57c15b",
+      "name": "Approval Job",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        224,
+        -300
+      ],
+      "parameters": {
+        "mode": "manual",
+        "includeOtherFields": false,
+        "options": {},
+        "assignments": {
+          "assignments": [
+            {
+              "id": "j1",
+              "name": "restaurant",
+              "type": "string",
+              "value": "={{ $json.restaurant }}"
+            },
+            {
+              "id": "j2",
+              "name": "baseId",
+              "type": "string",
+              "value": "={{ $json.baseId }}"
+            },
+            {
+              "id": "j3",
+              "name": "invoiceId",
+              "type": "string",
+              "value": "={{ $json.invoiceId }}"
+            },
+            {
+              "id": "j4",
+              "name": "docDate",
+              "type": "string",
+              "value": ""
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "489d5fd6-4faa-405a-8d70-ebdecb5d8e2b",
+      "name": "Valid Job",
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 2.2,
+      "position": [
+        1344,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "leftValue": "={{ /^rec[A-Za-z0-9]{14}$/.test(String($json.invoiceId || '')) && /^app[A-Za-z0-9]{14}$/.test(String($json.baseId || '')) }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "be080476-0ce1-48a8-917d-a84064bde7bc",
+      "name": "Daily 05:30",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "days",
+              "daysInterval": 1,
+              "triggerAtHour": 5,
+              "triggerAtMinute": 30
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "b814a3cd-79e6-4f1e-94f5-d018071ed19b",
+      "name": "Get Active Restaurants",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        224,
+        0
+      ],
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "resource": "record",
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_DIRECTORY_BASE_ID"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "Restaurants"
+        },
+        "filterByFormula": "AND({Active}, {Base ID} != '', {Code} != '')",
+        "returnAll": true,
+        "options": {}
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "de2c0e71-eade-4e7f-9dcd-68cdb67fafdc",
+      "name": "Get Unpriced Documents",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        448,
+        0
+      ],
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "resource": "record",
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $json.fields?.['Base ID'] || 'none' }}"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "Invoices"
+        },
+        "filterByFormula": "=AND(OR({Status} = 'Approved', {Status} = 'Auto Approved', {Status} = 'Exported'), {Priced At} = '', IS_AFTER({Doc Date}, '{{ $now.setZone('Asia/Jerusalem').minus({ days: 31 }).toISODate() }}'))",
+        "returnAll": true,
+        "options": {}
+      }
+    },
+    {
+      "id": "4c9ebfd3-07b9-48b2-912a-de51e19daf0e",
+      "name": "Schedule Job",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        672,
+        0
+      ],
+      "parameters": {
+        "mode": "manual",
+        "includeOtherFields": false,
+        "options": {},
+        "assignments": {
+          "assignments": [
+            {
+              "id": "j1",
+              "name": "restaurant",
+              "type": "string",
+              "value": "={{ $('Get Active Restaurants').item.json.fields.Code }}"
+            },
+            {
+              "id": "j2",
+              "name": "baseId",
+              "type": "string",
+              "value": "={{ $('Get Active Restaurants').item.json.fields['Base ID'] }}"
+            },
+            {
+              "id": "j3",
+              "name": "invoiceId",
+              "type": "string",
+              "value": "={{ $json.id }}"
+            },
+            {
+              "id": "j4",
+              "name": "docDate",
+              "type": "string",
+              "value": "={{ String($json.fields?.['Doc Date'] || '') }}"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "d30ffa86-0946-41f3-8f48-856ae03b1dc7",
+      "name": "Oldest First",
+      "type": "n8n-nodes-base.sort",
+      "typeVersion": 1,
+      "position": [
+        1120,
+        150
+      ],
+      "parameters": {
+        "type": "simple",
+        "sortFieldsUi": {
+          "sortField": [
+            {
+              "fieldName": "docDate",
+              "order": "ascending"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "fe59798b-a94e-44b1-8737-91c30c20a2d0",
+      "name": "Backfill (manual)",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        300
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "4920e4af-8f46-4693-93be-fd7aa2433f5b",
+      "name": "Backfill Restaurant",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        224,
+        300
+      ],
+      "parameters": {
+        "mode": "manual",
+        "includeOtherFields": false,
+        "options": {},
+        "assignments": {
+          "assignments": [
+            {
+              "id": "b1",
+              "name": "restaurant",
+              "type": "string",
+              "value": "pilot"
+            },
+            {
+              "id": "b2",
+              "name": "backfill",
+              "type": "boolean",
+              "value": true
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "72235cc8-3cc1-44ce-89ac-dee4ba728814",
+      "name": "Find Backfill Restaurant",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        448,
+        300
+      ],
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "resource": "record",
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_DIRECTORY_BASE_ID"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "Restaurants"
+        },
+        "filterByFormula": "=AND({Active}, {Base ID} != '', {Code} = '{{ String($json.restaurant || '').toLowerCase().replace(/[^a-z0-9-]/g, '') || 'none' }}')",
+        "limit": 1,
+        "returnAll": false,
+        "options": {}
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "f7db12db-2b76-4648-9e65-af1837f1b0a4",
+      "name": "Get Approved Documents",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        672,
+        300
+      ],
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "resource": "record",
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $json.fields?.['Base ID'] || 'none' }}"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "Invoices"
+        },
+        "filterByFormula": "OR({Status} = 'Approved', {Status} = 'Auto Approved', {Status} = 'Exported')",
+        "returnAll": true,
+        "options": {}
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "9494caff-e71a-4276-b800-73366da24201",
+      "name": "Backfill Job",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        896,
+        300
+      ],
+      "parameters": {
+        "mode": "manual",
+        "includeOtherFields": false,
+        "options": {},
+        "assignments": {
+          "assignments": [
+            {
+              "id": "j1",
+              "name": "restaurant",
+              "type": "string",
+              "value": "={{ $('Find Backfill Restaurant').first().json.fields.Code }}"
+            },
+            {
+              "id": "j2",
+              "name": "baseId",
+              "type": "string",
+              "value": "={{ $('Find Backfill Restaurant').first().json.fields['Base ID'] }}"
+            },
+            {
+              "id": "j3",
+              "name": "invoiceId",
+              "type": "string",
+              "value": "={{ $json.id }}"
+            },
+            {
+              "id": "j4",
+              "name": "docDate",
+              "type": "string",
+              "value": "={{ String($json.fields?.['Doc Date'] || '') }}"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "e74d834f-e1a6-4b4b-95e5-b24cc1d483ad",
+      "name": "Get Invoice",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        1792,
+        0
+      ],
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "resource": "record",
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Loop Invoices').first().json.baseId }}"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "Invoices"
+        },
+        "filterByFormula": "=RECORD_ID() = '{{ $('Loop Invoices').first().json.invoiceId }}'",
+        "returnAll": true,
+        "options": {}
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "6b70da05-87be-4c51-96fd-78777fb84c59",
+      "name": "Get Lines",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        2016,
+        0
+      ],
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "resource": "record",
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Loop Invoices').first().json.baseId }}"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ 'Invoice Lines' }}"
+        },
+        "filterByFormula": "=AND(LEFT({Line Key}, 17) = '{{ $('Loop Invoices').first().json.invoiceId }}', {Item} != '')",
+        "returnAll": true,
+        "options": {}
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "679b6aeb-27ab-4714-be1f-6cc6ff72dffa",
+      "name": "Get Items",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        2240,
+        0
+      ],
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "resource": "record",
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Loop Invoices').first().json.baseId }}"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "Items"
+        },
+        "returnAll": true,
+        "options": {}
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "d66aca6d-938a-4cb0-959a-e0f1da49a932",
+      "name": "Get Suppliers",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        2464,
+        0
+      ],
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "resource": "record",
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Loop Invoices').first().json.baseId }}"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "Suppliers"
+        },
+        "returnAll": true,
+        "options": {}
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "7a89a916-895a-4262-a33e-0bedbe473c45",
+      "name": "Get Price Log",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        2688,
+        0
+      ],
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "resource": "record",
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Loop Invoices').first().json.baseId }}"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ 'Price Log' }}"
+        },
+        "filterByFormula": "=IS_AFTER({Doc Date}, DATEADD('{{ String($('Get Invoice').first().json.fields?.['Doc Date'] || '2000-01-01').slice(0, 10) }}', -121, 'days'))",
+        "returnAll": true,
+        "options": {}
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "ed9370af-603c-460b-8b41-50e5eb144f71",
+      "name": "Get Credits",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        2912,
+        0
+      ],
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "resource": "record",
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Loop Invoices').first().json.baseId }}"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ 'Credit Requests' }}"
+        },
+        "filterByFormula": "OR({Status} = 'Requested', {Status} = 'Credited', {Status} = 'Dropped')",
+        "returnAll": true,
+        "options": {}
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "ad68fbd8-0149-4a00-8c79-3a373a580fcc",
+      "name": "Get Settings",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        3136,
+        0
+      ],
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "resource": "record",
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Loop Invoices').first().json.baseId }}"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "Settings"
+        },
+        "returnAll": true,
+        "options": {}
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "9a21fe5b-c5c3-48c6-b66c-c6eb491b20ab",
+      "name": "Check Prices",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3360,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "// R6a – price check of one approved document. Logic from price_core.js (test_price.js) + glue (test_r6a_glue.js).\n// R6 – Price control core logic (pure functions, no I/O).\n// Used by n8n Code nodes in R6a (Price Check) and R6c (Weekly Summary).\n// All prices are before VAT. \"Count unit\" = Items.Count Unit.\n\n\nconst DEFAULTS = {\n  tolerancePct: 3,          // Fixed item, no agreed price: alert above median by more than this\n  agreedTolerancePct: 0.5,  // Agreed price: rounding allowance before it counts as overcharge\n  fixedLookbackDays: 120,   // Fixed item: history window\n  fixedPoints: 3,           // Fixed item: median of the last N prices\n  rangeWindowDays: 42,      // Volatile item: window for the inferred range\n  rangeMinPoints: 4,        // Volatile item: points needed for an inferred range\n  rangeMarginPct: 5,        // Volatile item: margin above the inferred max before alerting\n  learningTolerancePct: 15, // Volatile item with too little history\n  volatileCvPct: 10,        // Suggest Volatile when price CV over 56 days is above this\n  volatileWindowDays: 56,\n  volatileMinPoints: 5,\n  monthDays: 30,\n};\n\nconst VOLATILE_CATEGORIES = ['ירקות ופירות', 'דגים'];\n\n// ---------- units ----------\n\nfunction norm(s) {\n  return String(s == null ? '' : s)\n    .replace(/[״“”\"]/g, '\"')\n    .replace(/[׳’‘']/g, \"'\")\n    .replace(/\\s+/g, ' ')\n    .trim();\n}\n\nconst BASE_UNITS = [\n  { re: /^(ק\"ג|קג|ק'ג|קילו|קילוגרם|kg)$/i, base: 'ק\"ג', mult: 1 },\n  { re: /^(גרם|גר'|גר|ג'|g)$/i, base: 'ק\"ג', mult: 0.001 },\n  { re: /^(ליטר|ל'|ל|lt|l)$/i, base: 'ליטר', mult: 1 },\n  { re: /^(מ\"ל|מל|ml)$/i, base: 'ליטר', mult: 0.001 },\n  { re: /^(יחידה|יחידות|יח'|יח|unit|pcs)$/i, base: 'יחידה', mult: 1 },\n];\n\nconst PACK_WORDS = {\n  'ארגז': 'ארגז', 'ארגזים': 'ארגז',\n  'קרטון': 'קרטון', 'קרטונים': 'קרטון', \"קרט'\": 'קרטון', 'קרט': 'קרטון',\n  'שק': 'שק', 'שקים': 'שק',\n  'חבילה': 'חבילה', 'חבילות': 'חבילה',\n  'מגש': 'מגש', 'מגשים': 'מגש',\n  'פח': 'פח', 'פחים': 'פח',\n  'בקבוק': 'בקבוק', 'בקבוקים': 'בקבוק',\n};\n\nfunction baseUnit(word) {\n  const w = norm(word);\n  for (const u of BASE_UNITS) if (u.re.test(w)) return { base: u.base, mult: u.mult };\n  return null;\n}\n\nfunction packWord(word) {\n  const w = norm(word);\n  return PACK_WORDS[w] || null;\n}\n\n// \"ק\"ג\" -> {base}; \"שק 10 ק\"ג\" -> {pack:'שק', size:10, base}; \"4X5 ליטר\" -> {size:20, base}; \"ארגז\" -> {pack}\nfunction parseUnit(text) {\n  const t = norm(text);\n  if (!t) return { empty: true };\n  const b = baseUnit(t);\n  if (b) return { base: b.base, size: b.mult };\n  const p = packWord(t);\n  if (p) return { pack: p };\n  // optional pack word, then \"AxB\" or \"N\", then base unit\n  const m = t.match(/^(?:(\\S+)\\s+)?(\\d+(?:\\.\\d+)?)\\s*(?:[xX×*]\\s*(\\d+(?:\\.\\d+)?))?\\s*(\\S+)$/);\n  if (m) {\n    const pw = m[1] ? packWord(m[1]) : null;\n    if (m[1] && !pw) return { unknown: t };\n    const bu = baseUnit(m[4]);\n    if (!bu) return { unknown: t };\n    const size = (m[3] ? Number(m[2]) * Number(m[3]) : Number(m[2])) * bu.mult;\n    return { pack: pw || null, size, base: bu.base };\n  }\n  return { unknown: t };\n}\n\n// How many count units are in ONE document unit. Returns {factor} or {factor:null, reason}.\nfunction unitFactor(unitText, item) {\n  const countUnit = norm(item.countUnit);\n  const countBase = baseUnit(countUnit);\n  const countIsPack = !countBase && !!packWord(countUnit);\n  const packName = packWord(item.packName) || norm(item.packName) || null;\n  const packSize = Number(item.packSize) > 0 ? Number(item.packSize) : null;\n  const u = parseUnit(unitText);\n\n  if (u.empty) {\n    if (!packSize || packSize === 1) return { factor: 1, note: 'בלי יחידה במסמך, הונח ' + countUnit };\n    return { factor: null, reason: 'אין יחידה במסמך, ולא ברור אם המחיר ל' + countUnit + ' או ל' + (item.packName || 'אריזה') };\n  }\n  if (u.unknown) return { factor: null, reason: 'יחידה לא מוכרת: ' + u.unknown };\n\n  // base unit in the document (kg, gram, liter, unit), possibly with an embedded size\n  if (u.base && !u.pack) {\n    if (countBase && countBase.base === u.base) return { factor: u.size / countBase.mult };\n    return { factor: null, reason: 'יחידה ' + norm(unitText) + ' לא מתאימה ליחידת הספירה ' + countUnit };\n  }\n  // pack with embedded size, e.g. \"שק 10 ק\"ג\"\n  if (u.pack && u.size) {\n    if (countBase && countBase.base === u.base) return { factor: u.size / countBase.mult };\n    if (countIsPack && packWord(countUnit) === u.pack) return { factor: 1 };\n    return { factor: null, reason: 'אריזה ' + norm(unitText) + ' לא מתאימה ליחידת הספירה ' + countUnit };\n  }\n  // pack word only, e.g. \"ארגז\"\n  if (u.pack) {\n    if (countIsPack && packWord(countUnit) === u.pack) return { factor: 1 };\n    if (packName && packWord(packName) === u.pack && packSize) return { factor: packSize };\n    return { factor: null, reason: 'המחיר ל' + u.pack + ' בלי גודל אריזה ידוע (Pack Size)' };\n  }\n  return { factor: null, reason: 'יחידה לא מוכרת: ' + norm(unitText) };\n}\n\n// ---------- price of a line ----------\n\nfunction round(n, d) {\n  const f = Math.pow(10, d == null ? 2 : d);\n  return Math.round(n * f) / f;\n}\n\n// Effective price per document unit, after discount. null when the line has no price.\nfunction effectivePrice(line) {\n  const qty = Number(line.qty);\n  const total = Number(line.lineTotal);\n  if (qty > 0 && total > 0) return total / qty;\n  const up = Number(line.unitPrice);\n  if (!(up > 0)) return null;\n  const disc = Number(line.discountPct) || 0; // fraction, 0.1 = 10%\n  return up * (1 - (disc > 1 ? disc / 100 : disc));\n}\n\n// ---------- reference price ----------\n\nfunction daysBetween(a, b) {\n  return Math.round((new Date(b) - new Date(a)) / 86400000);\n}\n\nfunction median(arr) {\n  const s = arr.slice().sort((x, y) => x - y);\n  const n = s.length;\n  if (!n) return null;\n  return n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2;\n}\n\nfunction priceMode(item) {\n  if (item.priceMode === 'Fixed' || item.priceMode === 'Volatile') return item.priceMode;\n  return VOLATILE_CATEGORIES.includes(item.supplierCategory) ? 'Volatile' : 'Fixed';\n}\n\n// History rows usable as a baseline: priced, before this document, not disputed, not waiting for a decision.\nfunction usableHistory(history, docDate, excludeKey) {\n  return (history || []).filter(h =>\n    h.key !== excludeKey &&\n    h.price > 0 &&\n    h.date && h.date <= docDate &&\n    !['Unconverted', 'No Price', 'Duplicate'].includes(h.status) &&\n    !['Pending', 'Disputed'].includes(h.decision)\n  ).sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0)); // newest first\n}\n\n// Returns the reference the paid price is compared to.\nfunction referencePrice(item, history, docDate, opts, excludeKey) {\n  const o = Object.assign({}, DEFAULTS, opts || {});\n  // 1. agreed price, valid on the document date\n  if (Number(item.agreedPrice) > 0 &&\n      (!item.agreedSince || item.agreedSince <= docDate) &&\n      (!item.agreedUntil || item.agreedUntil >= docDate)) {\n    const f = unitFactor(item.agreedUnit || item.countUnit, item);\n    if (f.factor) return { type: 'Agreed', ref: item.agreedPrice / f.factor };\n    return { type: 'None', note: 'המחיר המוסכם ביחידה שלא מומרת: ' + f.reason };\n  }\n  const expiredNote = Number(item.agreedPrice) > 0 ? 'המחיר המוסכם לא בתוקף בתאריך המסמך. ' : '';\n  // 2. manual range (volatile items)\n  if (Number(item.rangeMax) > 0) {\n    return { type: 'Range Manual', min: Number(item.rangeMin) || 0, max: Number(item.rangeMax), note: expiredNote || undefined };\n  }\n  const hist = usableHistory(history, docDate, excludeKey);\n  const mode = priceMode(item);\n  if (mode === 'Volatile') {\n    const win = hist.filter(h => daysBetween(h.date, docDate) <= o.rangeWindowDays);\n    if (win.length >= o.rangeMinPoints) {\n      const prices = win.map(h => h.price);\n      return { type: 'Range Inferred', min: Math.min.apply(null, prices), max: Math.max.apply(null, prices), points: win.length, note: expiredNote || undefined };\n    }\n    const learn = (win.length ? win : hist.filter(h => daysBetween(h.date, docDate) <= o.fixedLookbackDays)).slice(0, o.fixedPoints);\n    if (learn.length) return { type: 'Learning', ref: median(learn.map(h => h.price)), points: learn.length, note: expiredNote || undefined };\n    return { type: 'None', note: expiredNote || undefined };\n  }\n  const recent = hist.filter(h => daysBetween(h.date, docDate) <= o.fixedLookbackDays).slice(0, o.fixedPoints);\n  if (recent.length) return { type: 'Median', ref: median(recent.map(h => h.price)), points: recent.length, note: expiredNote || undefined };\n  return { type: 'None', note: expiredNote || undefined };\n}\n\n// ---------- evaluate one line ----------\n\n// line: {key, qty, unit, unitPrice, discountPct, lineTotal}\n// doc:  {date, type}\n// item: {id, name, countUnit, packName, packSize, priceMode, supplierCategory, agreedPrice, agreedUnit,\n//        agreedSince, agreedUntil, rangeMin, rangeMax, dailyUsage}\n// history: [{key, date, price (per count unit), status, decision}]\nfunction evaluateLine(line, doc, item, history, opts) {\n  const o = Object.assign({}, DEFAULTS, opts || {});\n  const out = { key: line.key, docDate: doc.date, unitRead: norm(line.unit) };\n  const eff = effectivePrice(line);\n  if (eff == null) return Object.assign(out, { status: 'No Price', decision: 'Auto', note: 'אין מחיר בשורה' });\n\n  const f = unitFactor(line.unit, item);\n  if (!f.factor) return Object.assign(out, { status: 'Unconverted', decision: 'Auto', note: f.reason });\n  out.factor = f.factor;\n  out.qty = round(Number(line.qty) * f.factor, 3);\n  out.paid = round(eff / f.factor, 4);\n  const notes = [];\n  if (f.note) notes.push(f.note);\n\n  const r = referencePrice(item, history, doc.date, o, line.key);\n  out.refType = r.type;\n  if (r.note) notes.push(r.note);\n  const usage = Number(item.dailyUsage) > 0 ? Number(item.dailyUsage) : 0;\n  const impact = d => (usage ? round(d * usage * o.monthDays, 0) : null);\n  const unitLabel = '₪/' + norm(item.countUnit);\n\n  if (r.type === 'Agreed') {\n    out.ref = round(r.ref, 4);\n    out.diffPct = round((out.paid - r.ref) / r.ref * 100, 1);\n    if (out.paid > r.ref * (1 + o.agreedTolerancePct / 100)) {\n      out.status = 'Above Agreed';\n      out.decision = 'Disputed';\n      out.credit = round((out.paid - r.ref) * out.qty, 2);\n      out.monthlyImpact = impact(out.paid - r.ref);\n      notes.push('שולם ' + fmt(out.paid) + ' ' + unitLabel + ', מוסכם ' + fmt(r.ref) + '. זיכוי לבקש: ' + fmt(out.credit) + ' ₪');\n    } else if (out.paid < r.ref * (1 - o.agreedTolerancePct / 100)) {\n      out.status = 'Below Agreed';\n      out.decision = 'Auto';\n      notes.push('נמוך מהמחיר המוסכם (' + fmt(r.ref) + ')');\n    } else {\n      out.status = 'OK';\n      out.decision = 'Auto';\n    }\n  } else if (r.type === 'Range Manual' || r.type === 'Range Inferred') {\n    const margin = r.type === 'Range Inferred' ? o.rangeMarginPct / 100 : 0;\n    out.rangeMin = round(r.min, 4);\n    out.rangeMax = round(r.max, 4);\n    out.ref = out.rangeMax;\n    const top = r.max * (1 + margin);\n    out.diffPct = round((out.paid - r.max) / r.max * 100, 1);\n    const rangeText = fmt(r.min) + ' עד ' + fmt(r.max) + ' ' + unitLabel + (r.type === 'Range Inferred' ? ' (' + r.points + ' מחירים ב-' + o.rangeWindowDays + ' יום)' : ' (טווח מוסכם)');\n    if (out.paid > top) {\n      out.status = 'Above Range';\n      out.decision = 'Pending';\n      out.monthlyImpact = impact(out.paid - r.max);\n      notes.push('מעל הטווח ' + rangeText);\n    } else if (out.paid < r.min * (1 - margin)) {\n      out.status = 'Below Range';\n      out.decision = 'Auto';\n      notes.push('מתחת לטווח ' + rangeText);\n    } else {\n      out.status = 'OK';\n      out.decision = 'Auto';\n    }\n  } else if (r.type === 'Median' || r.type === 'Learning') {\n    const tol = (r.type === 'Learning' ? o.learningTolerancePct : o.tolerancePct) / 100;\n    out.ref = round(r.ref, 4);\n    out.diffPct = round((out.paid - r.ref) / r.ref * 100, 1);\n    const basis = r.type === 'Median' ? 'חציון ' + r.points + ' המחירים האחרונים' : 'עדיין לומד טווח (' + r.points + ' מחירים)';\n    if (out.paid > r.ref * (1 + tol)) {\n      out.status = 'Increase';\n      out.decision = 'Pending';\n      out.monthlyImpact = impact(out.paid - r.ref);\n      notes.push('עלייה של ' + out.diffPct + '% מול ' + fmt(r.ref) + ' ' + unitLabel + ' (' + basis + ')');\n    } else if (out.paid < r.ref * (1 - tol)) {\n      out.status = 'Decrease';\n      out.decision = 'Auto';\n      notes.push('ירידה של ' + Math.abs(out.diffPct) + '% מול ' + fmt(r.ref) + ' ' + unitLabel);\n    } else {\n      out.status = 'OK';\n      out.decision = 'Auto';\n    }\n  } else {\n    out.status = 'New';\n    out.decision = 'Auto';\n    notes.push('מחיר ראשון לפריט');\n  }\n  out.note = notes.join('. ');\n  return out;\n}\n\nfunction fmt(n) {\n  return (Math.round(n * 100) / 100).toString();\n}\n\n// ---------- duplicates between documents of the same delivery ----------\n\nconst DOC_PRIORITY = { 'Tax Invoice': 3, 'Tax Invoice Receipt': 3, 'Delivery Note': 2 };\n\n// One price per delivery and item. Key = supplierId|orderId|itemId when the document is matched to an order,\n// otherwise the line id. The tax invoice wins over the delivery note.\nfunction priceKey(supplierId, orderId, itemId, lineId) {\n  return orderId ? supplierId + '|' + orderId + '|' + itemId : 'line|' + lineId;\n}\n\n// existing: the Price Log row already written under this key (or null). Returns 'write' | 'skip'.\nfunction shouldWrite(existing, docType, lineId) {\n  if (!existing) return 'write';\n  if (existing.lineId === lineId) return 'write'; // same line, re-run\n  const a = DOC_PRIORITY[existing.docType] || 1;\n  const b = DOC_PRIORITY[docType] || 1;\n  return b >= a ? 'write' : 'skip';\n}\n\n// ---------- mode suggestion ----------\n\nfunction suggestMode(item, history, today, opts) {\n  const o = Object.assign({}, DEFAULTS, opts || {});\n  // Only items whose mode was never set by a person (empty Price Mode, default Fixed by category).\n  if (item.priceMode || priceMode(item) === 'Volatile') return null;\n  const win = usableHistory(history, today).filter(h => daysBetween(h.date, today) <= o.volatileWindowDays);\n  if (win.length < o.volatileMinPoints) return null;\n  const p = win.map(h => h.price);\n  const mean = p.reduce((s, x) => s + x, 0) / p.length;\n  const sd = Math.sqrt(p.reduce((s, x) => s + (x - mean) * (x - mean), 0) / p.length);\n  const cv = sd / mean * 100;\n  if (cv > o.volatileCvPct) return { suggest: 'Volatile', cvPct: round(cv, 1), points: p.length };\n  return null;\n}\n\n// ---------- supplier message for open credits ----------\n\nfunction creditMessage(businessName, supplierName, credits) {\n  const lines = credits.map(c =>\n    '• ' + c.itemName + ', ' + (c.docLabel || '') + ': ' + fmt(c.qty) + ' ' + c.unit +\n    ', חויב ' + fmt(c.paid) + ' במקום ' + fmt(c.expected) + ' = ' + fmt(c.amount) + ' ₪');\n  const total = credits.reduce((s, c) => s + c.amount, 0);\n  return 'שלום ' + supplierName + ',\\n' +\n    'במסמכים האחרונים חויבנו מעל המחיר שסוכם:\\n' + lines.join('\\n') +\n    '\\nסה\"כ לזיכוי: ' + fmt(round(total, 2)) + ' ₪ (לפני מע\"מ).\\n' +\n    'נשמח לתעודת זיכוי. תודה, ' + businessName;\n}\n\n// ---------- reading sanity check (R2a) ----------\n\n// Used by R2a before approval. Not a price control: only catches prices so far from the current cost that\n// the document was probably misread (decimal point, price per box read as per kg). Normal increases are R6's job.\n// Returns null when there is nothing to compare, otherwise {suspect, ratio, paid, ref, note}.\nconst READING_LIMITS = { Fixed: 1.5, Volatile: 2 };\nfunction readingCheck(line, item) {\n  const ref = Number(item.currentCost);\n  if (!(ref > 0)) return null;\n  const eff = effectivePrice(line);\n  if (eff == null) return null;\n  const f = unitFactor(line.unit, item);\n  if (!f.factor) return null;\n  const paid = eff / f.factor;\n  const ratio = paid / ref;\n  const lim = READING_LIMITS[priceMode(item)];\n  const suspect = ratio > lim || ratio < 1 / lim;\n  return {\n    suspect, ratio: round(ratio, 2), paid: round(paid, 4), ref: round(ref, 4),\n    note: suspect ? 'מחיר חשוד, אולי טעות קריאה: ' + fmt(paid) + ' ₪/' + norm(item.countUnit) + ' מול ' + fmt(ref) + ' בעלות הנוכחית (פי ' + round(ratio, 2) + ')' : null,\n  };\n}\n\n// R6a glue: Airtable records -> price_core -> rows to write. Pasted into the Code node after price_core.\nconst OK_DOC_STATUSES = ['Approved', 'Auto Approved', 'Exported'];\nconst DOC_HE = { 'Tax Invoice': 'חשבונית מס', 'Delivery Note': 'תעודת משלוח', Receipt: 'קבלה', 'Tax Invoice Receipt': 'חשבונית מס/קבלה', Other: 'מסמך' };\nconst STATUS_HE = { 'Above Agreed': 'מעל המחיר המוסכם', Increase: 'עלייה', 'Above Range': 'מעל הטווח' };\nconst ALERT_STATUSES = ['Above Agreed', 'Increase', 'Above Range'];\n\nconst selName = v => (v && typeof v === 'object' && !Array.isArray(v)) ? v.name : (v || '');\nconst first = v => (Array.isArray(v) ? v[0] : v) || '';\nconst numOrNull = v => (v === null || v === undefined || v === '' || !isFinite(Number(v))) ? null : Number(v);\nconst escHtml = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\nconst d10 = s => String(s || '').slice(0, 10);\n\nfunction itemModel(rec, supplierById) {\n  const f = rec.fields || {};\n  const sup = supplierById[first(f.Supplier)];\n  return {\n    id: rec.id, name: f.Item || '', countUnit: selName(f['Count Unit']), packName: f['Pack Name'] || '', packSize: numOrNull(f['Pack Size']),\n    priceMode: selName(f['Price Mode']) || '', supplierCategory: sup ? selName(sup.fields.Category) : '',\n    agreedPrice: numOrNull(f['Agreed Price']), agreedUnit: f['Agreed Unit'] || '', agreedSince: d10(f['Agreed Since']), agreedUntil: d10(f['Agreed Until']),\n    rangeMin: numOrNull(f['Range Min']), rangeMax: numOrNull(f['Range Max']), dailyUsage: numOrNull(f['Daily Usage']),\n    currentCostDate: d10(f['Current Cost Date']),\n  };\n}\n\nfunction historyOf(logRecs) {\n  return logRecs.map(r => ({\n    key: r.fields.Key, itemId: first(r.fields.Item), date: d10(r.fields['Doc Date']), price: numOrNull(r.fields.Paid),\n    status: selName(r.fields.Status), decision: selName(r.fields.Decision),\n  }));\n}\n\n/**\n * job: {restaurant, baseId, invoiceId}. Returns what to write for one document.\n * Skips documents that are not approved (R2c also calls this after a rejection).\n */\nfunction checkInvoice(job, invoiceRecs, lineRecs, itemRecs, supplierRecs, logRecs, creditRecs, settings, nowIso, pageLink) {\n  const inv = invoiceRecs.find(r => r.id === job.invoiceId);\n  const empty = { priced: false, logRows: [], credits: [], itemUpdates: [], invoiceUpdates: [], alert: '', summary: {} };\n  if (!inv) return Object.assign(empty, { skip: 'המסמך לא נמצא' });\n  const f = inv.fields;\n  const status = selName(f.Status);\n  if (!OK_DOC_STATUSES.includes(status)) return Object.assign(empty, { skip: 'המסמך לא מאושר (' + status + ')' });\n\n  const supplierById = {};\n  for (const s of supplierRecs) supplierById[s.id] = s;\n  const itemById = {};\n  for (const r of itemRecs) itemById[r.id] = itemModel(r, supplierById);\n\n  const supplierId = first(f.Supplier);\n  const supplierName = supplierById[supplierId] ? supplierById[supplierId].fields.Supplier : (f['Supplier Name Read'] || '');\n  const orderId = first(f.Order);\n  const docType = selName(f['Doc Type']);\n  const doc = { date: d10(f['Doc Date']), type: docType };\n  const docLabel = (DOC_HE[docType] || 'מסמך') + ' ' + (f['Doc Number'] || '');\n  const tol = numOrNull(settings['Price Tolerance %']);\n  const opts = tol != null ? { tolerancePct: tol } : {};\n\n  const history = historyOf(logRecs);\n  const logByKey = {};\n  for (const r of logRecs) if (r.fields.Key) logByKey[r.fields.Key] = r;\n  const creditByKey = {};\n  for (const c of creditRecs) if (c.fields.Key) creditByKey[c.fields.Key] = c;\n\n  const lines = lineRecs.filter(l => first(l.fields.Invoice) === inv.id && first(l.fields.Item))\n    .sort((a, b) => (Number(a.fields['Line No']) || 0) - (Number(b.fields['Line No']) || 0));\n\n  const out = { priced: true, logRows: [], credits: [], itemUpdates: [], invoiceUpdates: [{ id: inv.id, 'Priced At': nowIso }], alert: '',\n    summary: { lines: lines.length, written: 0, skipped: 0, statuses: {} } };\n  const costByItem = {};\n  const alerts = [];\n\n  for (const l of lines) {\n    const lf = l.fields;\n    const item = itemById[first(lf.Item)];\n    if (!item) { out.summary.skipped++; continue; }\n    const key = priceKey(supplierId, orderId, item.id, l.id);\n    const existing = logByKey[key];\n    const ex = existing ? { lineId: first(existing.fields['Invoice Line']), docType: existing.fields['Doc Type'] || '' } : null;\n    if (shouldWrite(ex, docType, l.id) === 'skip') { out.summary.skipped++; continue; }\n\n    const r = evaluateLine({ key, qty: lf.Qty, unit: lf.Unit, unitPrice: lf['Unit Price'], discountPct: lf['Discount %'], lineTotal: lf['Line Total'] },\n      doc, item, history.filter(h => h.itemId === item.id), opts);\n\n    // A person's decision on the same line survives a re-run when the result did not change.\n    let decision = r.decision;\n    if (existing && ex.lineId === l.id && selName(existing.fields.Status) === r.status && ['Accepted', 'Disputed'].includes(selName(existing.fields.Decision))) {\n      decision = selName(existing.fields.Decision);\n    }\n\n    out.logRows.push({\n      Key: key, Item: [item.id], Supplier: supplierId ? [supplierId] : [], Invoice: [inv.id], 'Invoice Line': [l.id],\n      'Doc Date': doc.date || null, 'Doc Type': docType, Qty: r.qty ?? null, 'Unit Read': r.unitRead || '', Factor: r.factor ?? null,\n      Paid: r.paid ?? null, 'Reference Type': r.refType || null, Reference: r.ref ?? null, 'Range Min': r.rangeMin ?? null, 'Range Max': r.rangeMax ?? null,\n      'Diff %': r.diffPct ?? null, Status: r.status, Decision: decision, 'Monthly Impact': r.monthlyImpact ?? null, Note: r.note || '', 'Run At': nowIso,\n    });\n    out.summary.written++;\n    out.summary.statuses[r.status] = (out.summary.statuses[r.status] || 0) + 1;\n\n    if (r.status === 'Above Agreed') {\n      const c = creditByKey[key];\n      const cStatus = c ? selName(c.fields.Status) : '';\n      if (!c || cStatus === 'Open') {\n        out.credits.push({ Key: key, Supplier: supplierId ? [supplierId] : [], Item: [item.id], Invoice: [inv.id], Qty: r.qty, Paid: r.paid, Expected: r.ref,\n          Amount: r.credit, Reason: 'Above Agreed', Status: 'Open' });\n      }\n    }\n    if (r.paid != null && (!item.currentCostDate || doc.date >= item.currentCostDate)) {\n      costByItem[item.id] = { id: item.id, 'Current Cost': r.status === 'Above Agreed' ? r.ref : r.paid, 'Current Cost Date': doc.date };\n    }\n    if (ALERT_STATUSES.includes(r.status)) {\n      const unit = '₪/' + item.countUnit;\n      const base = r.refType === 'Range Manual' || r.refType === 'Range Inferred' ? 'טווח ' + fmt(r.rangeMin) + ' עד ' + fmt(r.rangeMax) : 'בסיס ' + fmt(r.ref);\n      alerts.push('• ' + escHtml(item.name) + ': ' + fmt(r.paid) + ' ' + escHtml(unit) + ' (' + escHtml(base) + ', ' + (STATUS_HE[r.status] || r.status) + ')' +\n        (r.monthlyImpact ? ', ' + r.monthlyImpact + ' ₪ לחודש' : '') + (r.credit ? ', זיכוי ' + fmt(r.credit) + ' ₪' : ''));\n    }\n  }\n  out.itemUpdates = Object.values(costByItem);\n  if (alerts.length) {\n    out.alert = '<b>מחירים – ' + escHtml(supplierName) + ', ' + escHtml(docLabel) + '</b>\\n' + alerts.join('\\n') +\n      (pageLink ? '\\n\\n<a href=\"' + escHtml(pageLink) + '\">לדף המחירים</a>' : '');\n  }\n  return out;\n}\n\n// R6b page. A webhook with a path parameter is served under its webhookId (node \"Price Page\" in R6b).\nconst PAGE_PATH = '/webhook/YOUR_PRICE_PAGE_WEBHOOK_ID/pilot-prices/';\nconst job = $('Loop Invoices').first().json;\nconst all = n => $(n).all().map(i => i.json).filter(r => r && r.id);\nconst settings = $('Get Settings').first().json.fields || {};\nconst base = String(settings['n8n Base URL'] || '').replace(/\\/+$/, '');\nconst link = base && settings['Price Token'] ? base + PAGE_PATH + encodeURIComponent(job.restaurant || '') + '?t=' + settings['Price Token'] : '';\nconst o = checkInvoice(job, all('Get Invoice'), all('Get Lines'), all('Get Items'), all('Get Suppliers'), all('Get Price Log'), all('Get Credits'),\n  settings, new Date().toISOString(), link);\nreturn [{ json: Object.assign({ restaurant: job.restaurant, invoiceId: job.invoiceId, chatId: String(settings['Alert Chat ID'] || '') }, o) }];\n"
+      }
+    },
+    {
+      "id": "e27bf9af-7b25-4300-938f-9b19e7b7e832",
+      "name": "Loop Invoices",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        1568,
+        0
+      ],
+      "parameters": {
+        "batchSize": 1,
+        "options": {}
+      }
+    },
+    {
+      "id": "2c2bab77-b717-4352-bb27-65a6b3cf293a",
+      "name": "Log Rows",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1.1,
+      "position": [
+        3584,
+        -300
+      ],
+      "parameters": {
+        "fieldToSplitOut": "logRows",
+        "options": {}
+      }
+    },
+    {
+      "id": "40aebf0b-764f-4774-8e16-fcdd189993b9",
+      "name": "Upsert Price Log",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        3808,
+        -300
+      ],
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "resource": "record",
+        "operation": "upsert",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Loop Invoices').first().json.baseId }}"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ 'Price Log' }}"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "matchingColumns": [
+            "Key"
+          ],
+          "value": {},
+          "schema": [
+            {
+              "id": "Key",
+              "displayName": "Key",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Item",
+              "displayName": "Item",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "array",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Supplier",
+              "displayName": "Supplier",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "array",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Invoice",
+              "displayName": "Invoice",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "array",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Invoice Line",
+              "displayName": "Invoice Line",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "array",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Doc Date",
+              "displayName": "Doc Date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Doc Type",
+              "displayName": "Doc Type",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Qty",
+              "displayName": "Qty",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Unit Read",
+              "displayName": "Unit Read",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Factor",
+              "displayName": "Factor",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Paid",
+              "displayName": "Paid",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Reference Type",
+              "displayName": "Reference Type",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Reference",
+              "displayName": "Reference",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Range Min",
+              "displayName": "Range Min",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Range Max",
+              "displayName": "Range Max",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Diff %",
+              "displayName": "Diff %",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Status",
+              "displayName": "Status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Decision",
+              "displayName": "Decision",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Monthly Impact",
+              "displayName": "Monthly Impact",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Note",
+              "displayName": "Note",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Run At",
+              "displayName": "Run At",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ]
+        },
+        "options": {
+          "typecast": true
+        }
+      }
+    },
+    {
+      "id": "c8e0d76f-aca8-4d71-9fec-c0ef8ab5954f",
+      "name": "Credits With Log",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        4032,
+        -300
+      ],
+      "parameters": {
+        "mode": "manual",
+        "includeOtherFields": false,
+        "options": {},
+        "assignments": {
+          "assignments": [
+            {
+              "id": "c1",
+              "name": "credits",
+              "type": "array",
+              "value": "={{ $('Check Prices').first().json.credits.map(c => Object.assign({}, c, { 'Price Log': $input.all().filter(i => i.json.fields?.Key === c.Key).map(i => i.json.id) })) }}"
+            }
+          ]
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "e396d207-c896-43e6-bae5-a60efdc42c07",
+      "name": "Credit Rows",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1.1,
+      "position": [
+        4256,
+        -300
+      ],
+      "parameters": {
+        "fieldToSplitOut": "credits",
+        "options": {}
+      }
+    },
+    {
+      "id": "4e858807-9b69-4582-86b2-2e7b107d3d8a",
+      "name": "Upsert Credits",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        4480,
+        -300
+      ],
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "resource": "record",
+        "operation": "upsert",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Loop Invoices').first().json.baseId }}"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ 'Credit Requests' }}"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "matchingColumns": [
+            "Key"
+          ],
+          "value": {},
+          "schema": [
+            {
+              "id": "Key",
+              "displayName": "Key",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Supplier",
+              "displayName": "Supplier",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "array",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Item",
+              "displayName": "Item",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "array",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Invoice",
+              "displayName": "Invoice",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "array",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Price Log",
+              "displayName": "Price Log",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "array",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Qty",
+              "displayName": "Qty",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Paid",
+              "displayName": "Paid",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Expected",
+              "displayName": "Expected",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Amount",
+              "displayName": "Amount",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Reason",
+              "displayName": "Reason",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Status",
+              "displayName": "Status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ]
+        },
+        "options": {
+          "typecast": true
+        }
+      }
+    },
+    {
+      "id": "442da8c6-a4ad-4161-90be-843d800c3421",
+      "name": "Cost Updates",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1.1,
+      "position": [
+        3584,
+        -100
+      ],
+      "parameters": {
+        "fieldToSplitOut": "itemUpdates",
+        "options": {}
+      }
+    },
+    {
+      "id": "4222dc5c-a312-4082-96a6-46ba11594682",
+      "name": "Update Current Cost",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        3808,
+        -100
+      ],
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "resource": "record",
+        "operation": "update",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Loop Invoices').first().json.baseId }}"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "Items"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "matchingColumns": [
+            "id"
+          ],
+          "value": {},
+          "schema": [
+            {
+              "id": "id",
+              "displayName": "id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Current Cost",
+              "displayName": "Current Cost",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Current Cost Date",
+              "displayName": "Current Cost Date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ]
+        },
+        "options": {
+          "typecast": true
+        }
+      }
+    },
+    {
+      "id": "209d1133-9a66-4ac4-bf22-223d44b14824",
+      "name": "Alert?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        3584,
+        100
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "leftValue": "={{ !!$json.alert && !!$json.chatId }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "77407f2e-31c9-442e-8e23-844a96d656c3",
+      "name": "Price Alert",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        3808,
+        80
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "sendMessage",
+        "chatId": "={{ $json.chatId }}",
+        "text": "={{ $json.alert }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "disable_web_page_preview": true,
+          "parse_mode": "HTML"
+        }
+      }
+    },
+    {
+      "id": "aee700a5-7522-4525-9adf-ed03714d5f5e",
+      "name": "Priced?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        3584,
+        300
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "leftValue": "={{ $json.priced }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "59fa4908-5dab-4a63-b895-eaa0712e92d3",
+      "name": "Invoice Update",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1.1,
+      "position": [
+        3808,
+        280
+      ],
+      "parameters": {
+        "fieldToSplitOut": "invoiceUpdates",
+        "options": {}
+      }
+    },
+    {
+      "id": "9d7675b8-7ffe-4a8d-a0e3-33750f643336",
+      "name": "Mark Priced",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        4032,
+        280
+      ],
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "resource": "record",
+        "operation": "update",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Loop Invoices').first().json.baseId }}"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "Invoices"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "matchingColumns": [
+            "id"
+          ],
+          "value": {},
+          "schema": [
+            {
+              "id": "id",
+              "displayName": "id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Priced At",
+              "displayName": "Priced At",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "ea0b70fb-26c1-4e8d-9a17-6cc6d4a71ba8",
+      "name": "Sticky Note ec188078",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1760,
+        -96
+      ],
+      "parameters": {
+        "content": "## R6a – Price Check\nמחיר לכל שורה במסמך מאושר, ₪ ליחידת ספירה לפני מע\"מ, מול מחיר מוסכם / טווח / חציון (price_core.js). כותב Price Log, זיכוי אוטומטי רק על חריגה ממחיר מוסכם, Current Cost ו-Priced At. טלגרם רק על Above Agreed / Increase / Above Range.\nכניסות: R2c ו-R2a אחרי אישור (בלי המתנה), כל יום 05:30 למסמכים שלא נבדקו (30 יום), וידני = backfill של מסעדה (לשנות את הקוד ב-Backfill Restaurant). מסמך אחד בכל סיבוב, מהישן לחדש. לא משנה את המסמך ולא שולח לספק.",
+        "color": 4,
+        "width": 1728,
+        "height": 224
+      }
+    },
+    {
+      "id": "ea213542-d0d9-4e39-b0c0-b92afbebda42",
+      "name": "Get Covered Notes",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.1,
+      "position": [
+        2200,
+        600
+      ],
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "resource": "record",
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Loop Invoices').first().json.baseId }}"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "Invoices"
+        },
+        "filterByFormula": "={{ (() => { const ids = ($('Get Invoice').first().json.fields || {})['Covers Delivery Notes'] || []; return ids.length ? 'OR(' + ids.map(id => \"RECORD_ID() = '\" + id + \"'\").join(', ') + ')' : 'FALSE()'; })() }}",
+        "returnAll": true,
+        "options": {}
+      },
+      "alwaysOutputData": true,
+      "executeOnce": true
+    },
+    {
+      "id": "0cd9d70d-4bf8-43e3-a89e-36dbd4a956fb",
+      "name": "Get Covered Lines",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.1,
+      "position": [
+        2400,
+        600
+      ],
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "resource": "record",
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Loop Invoices').first().json.baseId }}"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ 'Invoice Lines' }}"
+        },
+        "filterByFormula": "={{ (() => { const ids = ($('Get Invoice').first().json.fields || {})['Covers Delivery Notes'] || []; return ids.length ? 'AND(OR(' + ids.map(id => \"LEFT({Line Key}, 17) = '\" + id + \"'\").join(', ') + \"), {Item} != '')\" : 'FALSE()'; })() }}",
+        "returnAll": true,
+        "options": {}
+      },
+      "alwaysOutputData": true,
+      "executeOnce": true
+    },
+    {
+      "id": "a4c55f76-a04d-4813-b1c3-2b94d54f1ace",
+      "name": "Split By Order",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2800,
+        600
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "// R2d: a credit note is not a price. An invoice that covers delivery notes from several orders\n// gets one Price Log row per order|item, at the invoice price.\nfunction splitByOrder(o, inv, notes, noteLines) {\n  const f = (inv && inv.fields) || {};\n  const type = String(f['Doc Type'] || '');\n  if (type === 'Credit Note') {\n    return Object.assign({}, o, { logRows: [], credits: [], itemUpdates: [], alert: '', summary: Object.assign({}, o.summary, { creditNote: true }) });\n  }\n  const covered = f['Covers Delivery Notes'] || [];\n  if (!o.priced || !covered.length) return o;\n  const orderOfNote = {};\n  for (const n of notes) if (covered.includes(n.id)) orderOfNote[n.id] = ((n.fields || {}).Order || [])[0] || '';\n  const ordersByItem = {};\n  for (const l of noteLines) {\n    const lf = l.fields || {};\n    const noteId = (lf.Invoice || [])[0];\n    const itemId = (lf.Item || [])[0];\n    const orderId = orderOfNote[noteId];\n    if (!itemId || !orderId) continue;\n    ordersByItem[itemId] = ordersByItem[itemId] || [];\n    if (!ordersByItem[itemId].includes(orderId)) ordersByItem[itemId].push(orderId);\n  }\n  const rows = [];\n  for (const r of o.logRows) {\n    const parts = String(r.Key || '').split('|');\n    const itemId = (r.Item || [])[0];\n    const orders = (ordersByItem[itemId] || []).slice().sort();\n    if (parts.length !== 3 || parts[0] === 'line' || !orders.length) { rows.push(r); continue; }\n    for (const ord of orders) {\n      const note = orders.length > 1 ? [r.Note, 'מחיר החשבונית, מחולק לפי הזמנה'].filter(Boolean).join('. ') : r.Note;\n      rows.push(Object.assign({}, r, { Key: parts[0] + '|' + ord + '|' + parts[2], Note: note }));\n    }\n  }\n  return Object.assign({}, o, { logRows: rows });\n}\n\nconst all = n => $(n).all().map(i => i.json).filter(r => r && r.id);\nconst inv = all('Get Invoice')[0];\nreturn [{ json: splitByOrder($('Check Prices').first().json, inv, all('Get Covered Notes'), all('Get Covered Lines')) }];\n"
+      }
+    }
+  ],
+  "connections": {
+    "From Approval": {
+      "main": [
+        [
+          {
+            "node": "Approval Job",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Approval Job": {
+      "main": [
+        [
+          {
+            "node": "Valid Job",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Valid Job": {
+      "main": [
+        [
+          {
+            "node": "Loop Invoices",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Daily 05:30": {
+      "main": [
+        [
+          {
+            "node": "Get Active Restaurants",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Active Restaurants": {
+      "main": [
+        [
+          {
+            "node": "Get Unpriced Documents",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Unpriced Documents": {
+      "main": [
+        [
+          {
+            "node": "Schedule Job",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Schedule Job": {
+      "main": [
+        [
+          {
+            "node": "Oldest First",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Oldest First": {
+      "main": [
+        [
+          {
+            "node": "Valid Job",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Backfill (manual)": {
+      "main": [
+        [
+          {
+            "node": "Backfill Restaurant",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Backfill Restaurant": {
+      "main": [
+        [
+          {
+            "node": "Find Backfill Restaurant",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find Backfill Restaurant": {
+      "main": [
+        [
+          {
+            "node": "Get Approved Documents",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Approved Documents": {
+      "main": [
+        [
+          {
+            "node": "Backfill Job",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Backfill Job": {
+      "main": [
+        [
+          {
+            "node": "Oldest First",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Invoice": {
+      "main": [
+        [
+          {
+            "node": "Get Lines",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Lines": {
+      "main": [
+        [
+          {
+            "node": "Get Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Items": {
+      "main": [
+        [
+          {
+            "node": "Get Suppliers",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Suppliers": {
+      "main": [
+        [
+          {
+            "node": "Get Price Log",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Price Log": {
+      "main": [
+        [
+          {
+            "node": "Get Credits",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Credits": {
+      "main": [
+        [
+          {
+            "node": "Get Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Loop Invoices": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Get Invoice",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log Rows": {
+      "main": [
+        [
+          {
+            "node": "Upsert Price Log",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upsert Price Log": {
+      "main": [
+        [
+          {
+            "node": "Credits With Log",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Credits With Log": {
+      "main": [
+        [
+          {
+            "node": "Credit Rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Credit Rows": {
+      "main": [
+        [
+          {
+            "node": "Upsert Credits",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Cost Updates": {
+      "main": [
+        [
+          {
+            "node": "Update Current Cost",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Alert?": {
+      "main": [
+        [
+          {
+            "node": "Price Alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Priced?": {
+      "main": [
+        [
+          {
+            "node": "Invoice Update",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Loop Invoices",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Invoice Update": {
+      "main": [
+        [
+          {
+            "node": "Mark Priced",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mark Priced": {
+      "main": [
+        [
+          {
+            "node": "Loop Invoices",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Settings": {
+      "main": [
+        [
+          {
+            "node": "Get Covered Notes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Covered Notes": {
+      "main": [
+        [
+          {
+            "node": "Get Covered Lines",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Covered Lines": {
+      "main": [
+        [
+          {
+            "node": "Check Prices",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Prices": {
+      "main": [
+        [
+          {
+            "node": "Split By Order",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split By Order": {
+      "main": [
+        [
+          {
+            "node": "Log Rows",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Cost Updates",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Alert?",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Priced?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Jerusalem"
+  },
+  "pinData": {}
+}

@@ -1,0 +1,1230 @@
+{
+  "name": "R4a - Catalog Upload",
+  "nodes": [
+    {
+      "id": "6352cde5-b048-48fa-9832-2b87105b8e43",
+      "name": "Upload Files",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.6,
+      "position": [
+        0,
+        300
+      ],
+      "parameters": {
+        "authentication": "n8nUserAuth",
+        "formTitle": "קליטת קטלוג – מסמכי ספק של חודש",
+        "formDescription": "תעודות משלוח וחשבוניות של חודש אחרון מכל הספקים. תמונות, PDF (גם כמה מסמכים בקובץ, עד 20 עמודים) או ZIP. אחרי הקריאה נשלח קישור לאישור הקטלוג.",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "קוד מסעדה",
+              "fieldName": "restaurant",
+              "fieldType": "text",
+              "placeholder": "pilot",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "מי מעלה",
+              "fieldName": "uploader",
+              "fieldType": "text",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "קבצים",
+              "fieldName": "files",
+              "fieldType": "file",
+              "multipleFiles": true,
+              "acceptFileTypes": ".jpg,.jpeg,.png,.webp,.pdf,.zip",
+              "requiredField": true
+            }
+          ]
+        },
+        "responseMode": "onReceived",
+        "options": {
+          "path": "pilot-catalog-upload",
+          "buttonLabel": "העלאה",
+          "appendAttribution": false,
+          "respondWithOptions": {
+            "values": {
+              "respondWith": "text",
+              "formSubmittedText": "הקבצים התקבלו. נשלח קישור לאישור הקטלוג כשהקריאה תסתיים (בערך דקה לכל 10 מסמכים)."
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "0bd6ffe3-d3f0-4e1f-9df7-8feb27b41a42",
+      "name": "Read Form",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        224,
+        300
+      ],
+      "parameters": {
+        "mode": "manual",
+        "includeOtherFields": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "a0",
+              "name": "restaurant",
+              "type": "string",
+              "value": "={{ String($json.restaurant ?? '').trim().toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 40) }}"
+            },
+            {
+              "id": "a1",
+              "name": "uploadedBy",
+              "type": "string",
+              "value": "={{ String($json.uploader || $json.user?.firstName || 'טופס העלאה').trim().slice(0, 80) }}"
+            },
+            {
+              "id": "a2",
+              "name": "files",
+              "type": "number",
+              "value": "={{ Object.keys($('Upload Files').first().binary || {}).length }}"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "45d59b17-1780-456c-9449-e1dd42be92fd",
+      "name": "Find Restaurant",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        448,
+        300
+      ],
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "resource": "record",
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_DIRECTORY_BASE_ID",
+          "cachedResultName": "Kitchen Ordering – Directory"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "Restaurants",
+          "cachedResultName": "Restaurants"
+        },
+        "filterByFormula": "=AND({Active}, {Code} = '{{ String($('Read Form').first().json.restaurant ?? $('Read Form').first().json.r ?? '').toLowerCase().replace(/[^a-z0-9-]/g, '') || 'none' }}')",
+        "returnAll": false,
+        "limit": 1,
+        "options": {}
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "7e7fa90e-0c25-4929-bed8-3f615741d15b",
+      "name": "Known Restaurant?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        672,
+        300
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "leftValue": "={{ !!$json.fields?.['Base ID'] }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "4fcb274f-a692-47b8-8d47-90ce7f930e66",
+      "name": "Get Config",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        896,
+        200
+      ],
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "resource": "record",
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_DIRECTORY_BASE_ID"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "Config",
+          "cachedResultName": "Config"
+        },
+        "filterByFormula": "TRUE()",
+        "returnAll": true,
+        "options": {}
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "69601fca-68b8-4809-9f77-0875b5e2f4db",
+      "name": "Create Batch",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        1120,
+        200
+      ],
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "resource": "record",
+        "operation": "create",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Find Restaurant').first().json.fields?.['Base ID'] || 'none' }}"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ 'Onboarding Batches' }}"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "matchingColumns": [],
+          "value": {
+            "Batch": "={{ $now.setZone('Asia/Jerusalem').toFormat('yyyy-MM-dd HH:mm:ss') + ' ' + $('Read Form').first().json.restaurant }}",
+            "Status": "Reading",
+            "Token": "={{ Array.from({ length: 24 }, () => 'abcdefghijkmnpqrstuvwxyz23456789'[Math.floor(Math.random() * 32)]).join('') }}",
+            "Files": "={{ $('Read Form').first().json.files }}",
+            "Uploaded By": "={{ $('Read Form').first().json.uploadedBy }}",
+            "Created At": "={{ $now.toISO() }}"
+          },
+          "schema": [
+            {
+              "id": "Batch",
+              "displayName": "Batch",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Status",
+              "displayName": "Status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Token",
+              "displayName": "Token",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Files",
+              "displayName": "Files",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Uploaded By",
+              "displayName": "Uploaded By",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Created At",
+              "displayName": "Created At",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ]
+        },
+        "options": {
+          "typecast": true
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "111ecc62-d428-46de-a11e-afd051dc9868",
+      "name": "Split Uploads",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1344,
+        200
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "// one item per uploaded file (form field \"files\"), the file in binary 'data'\nconst item = $('Upload Files').first();\nconst out = [];\nfor (const [k, bin] of Object.entries(item.binary || {})) {\n  const name = String(bin.fileName || k).slice(0, 120);\n  const mime = String(bin.mimeType || '').toLowerCase();\n  out.push({ json: { fileName: name, isZip: /\\.zip$/i.test(name) || /zip/.test(mime) }, binary: { data: bin } });\n}\nif (!out.length) throw new Error('No files received');\nreturn out;\n"
+      }
+    },
+    {
+      "id": "c2094f35-44b3-4619-9bfa-fad5f39311d4",
+      "name": "ZIP?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1568,
+        200
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "leftValue": "={{ $json.isZip }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "1c8176ce-ad65-42e7-a9bc-57890b1ec796",
+      "name": "Unzip",
+      "type": "n8n-nodes-base.compression",
+      "typeVersion": 1.1,
+      "position": [
+        1792,
+        100
+      ],
+      "parameters": {
+        "operation": "decompress",
+        "binaryPropertyName": "data",
+        "outputPrefix": "file_"
+      }
+    },
+    {
+      "id": "7436d042-bd8d-4f59-a734-eaa0b2c7ef07",
+      "name": "Split ZIP Files",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2016,
+        100
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "// one item per file inside the ZIP(s); macOS junk files are dropped\nconst out = [];\nfor (const it of $input.all()) {\n  for (const [k, bin] of Object.entries(it.binary || {})) {\n    const name = String(bin.fileName || k);\n    const dir = String(bin.directory || '');\n    if (/__MACOSX/.test(dir + '/' + name) || /^\\._/.test(name) || /\\.DS_Store$/i.test(name)) continue;\n    out.push({ json: { fileName: name.slice(0, 120), fromZip: true }, binary: { data: bin } });\n  }\n}\nreturn out;\n"
+      }
+    },
+    {
+      "id": "1e8f067e-abd4-4c3e-9c02-b48108c6ab9d",
+      "name": "All Files",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        2240,
+        200
+      ],
+      "parameters": {
+        "mode": "append"
+      }
+    },
+    {
+      "id": "5757c0e7-03d4-4151-ac68-e1485f7b9284",
+      "name": "Stop: Unknown Restaurant",
+      "type": "n8n-nodes-base.stopAndError",
+      "typeVersion": 1,
+      "position": [
+        896,
+        500
+      ],
+      "parameters": {
+        "errorMessage": "קוד מסעדה לא מוכר או מסעדה לא פעילה. הקבצים לא נקראו."
+      }
+    },
+    {
+      "id": "2875032c-8e4c-46db-ba38-14dd83602101",
+      "name": "Build Proposal (R4b)",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        2688,
+        0
+      ],
+      "parameters": {
+        "source": "database",
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_R4B_WORKFLOW_ID",
+          "cachedResultName": "R4b - Catalog Proposal"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "matchingColumns": [],
+          "value": {
+            "restaurant": "={{ $('Read Form').first().json.restaurant }}",
+            "batchId": "={{ $('Create Batch').first().json.id }}"
+          },
+          "schema": [
+            {
+              "id": "restaurant",
+              "displayName": "restaurant",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "batchId",
+              "displayName": "batchId",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            }
+          ]
+        },
+        "mode": "once",
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "executeOnce": true,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "9991b895-3e98-43a4-9731-728ec80dfcc5",
+      "name": "Prepare File",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2688,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "// one file per loop round: type, size, PDF pages, base64 copy for the Airtable attachment\nconst item = $input.first();\nconst bin = item.binary && item.binary.data;\nconst name = String(item.json.fileName || (bin && bin.fileName) || 'file');\nconst buf = bin ? await this.helpers.getBinaryDataBuffer(0, 'data') : Buffer.alloc(0);\nconst ext = ((name.match(/\\.([a-z0-9]+)$/i) || [])[1] || '').toLowerCase();\nconst BY_EXT = { pdf: 'application/pdf', jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp' };\nlet mime = String((bin && bin.mimeType) || '').toLowerCase().split(';')[0].trim();\nif (!mime || mime === 'application/octet-stream') mime = BY_EXT[ext] || mime;\nif (bin) bin.mimeType = mime; // files from a ZIP often come without a type\nconst isPdf = mime === 'application/pdf';\nconst isImage = /^image\\/(jpeg|png|webp|gif)$/.test(mime);\nconst IMG_MAX = Math.floor(3.7 * 1024 * 1024); // Claude image limit and Airtable upload limit\nconst PDF_MAX = 30 * 1024 * 1024;\nconst mb = n => Math.round(n / 1048576 * 10) / 10;\nconst pages = isPdf ? (buf.toString('latin1').match(/\\/Type\\s*\\/Page(?![a-zA-Z])/g) || []).length : null;\nlet reason = '';\nif (!isPdf && !isImage) reason = 'סוג קובץ לא נתמך (' + (ext || mime || '?') + '). רק תמונה, PDF או ZIP.';\nelse if (isImage && buf.length > IMG_MAX) reason = 'התמונה גדולה מדי (' + mb(buf.length) + 'MB). לצלם שוב קטן יותר.';\nelse if (isPdf && buf.length > PDF_MAX) reason = 'ה-PDF גדול מדי (' + mb(buf.length) + 'MB). לפצל לקבצים קטנים יותר.';\nelse if (isPdf && pages > 20) reason = 'PDF של ' + pages + ' עמודים. לפצל לקבצים קטנים יותר (עד 20 עמודים).';\nconst attachable = (isPdf || isImage) && buf.length <= IMG_MAX;\nreturn [{\n  json: { fileName: name, mimeType: mime, kind: isPdf ? 'pdf' : (isImage ? 'image' : 'other'), sizeBytes: buf.length, pages,\n    readable: !reason, reason, attachable, fileB64: attachable ? buf.toString('base64') : '' },\n  binary: bin ? { data: bin } : {},\n}];\n"
+      }
+    },
+    {
+      "id": "0e12d47b-9906-40d3-991a-48201bb138cd",
+      "name": "Can Read?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2912,
+        300
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "leftValue": "={{ $json.readable }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "cf2b8bf8-d72b-4559-ab66-b89f20849a28",
+      "name": "PDF?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        3136,
+        200
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "leftValue": "={{ $json.kind === 'pdf' }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "2a8da8dd-2763-4c26-8e5d-a838ec74a15c",
+      "name": "Read PDF",
+      "type": "@n8n/n8n-nodes-langchain.anthropic",
+      "typeVersion": 1,
+      "position": [
+        3360,
+        100
+      ],
+      "parameters": {
+        "resource": "document",
+        "operation": "analyze",
+        "modelId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "claude-sonnet-5-5"
+        },
+        "text": "You read photos and scans of supplier documents from Israeli food businesses: tax invoices (חשבונית מס), delivery notes (תעודת משלוח), receipts (קבלה) and tax invoice receipts (חשבונית מס/קבלה). Text is mostly Hebrew, right to left.\n\nYour only job is to transcribe what is printed. Do not calculate, correct, complete or guess anything. If a value is printed but cut off, blurred or you are not sure of it, put null and add the field name to unreadable_fields. If a value is simply not printed on this document (for example prices on a delivery note), put null and do NOT list it in unreadable_fields. Copy numbers exactly as printed (no rounding). Copy Hebrew text exactly as printed.\n\nThis PDF may hold several documents, each one page or more (for example a month of delivery notes scanned together). Return ONLY one JSON object, no other text: {\"documents\": [ ... ]} with one entry per document in the file, in the order they appear. Pages that continue the same document belong to the same entry. Each entry has this exact shape:\n{\n  \"is_supplier_document\": true,\n  \"doc_type\": \"tax_invoice | delivery_note | receipt | tax_invoice_receipt | other\",\n  \"supplier_name\": \"name of the business that issued the document (the seller, not the customer)\",\n  \"supplier_tax_id\": \"the seller's ח.פ / ע.מ / עוסק מורשה number, digits only\",\n  \"doc_number\": \"the document number as printed\",\n  \"doc_date\": \"YYYY-MM-DD\",\n  \"lines\": [\n    { \"description\": \"item name as printed\", \"item_code\": \"supplier item code or null\", \"qty\": 0, \"unit\": \"ק\\\"ג / יח' / ארגז / ליטר as printed or null\", \"unit_price\": 0, \"discount_pct\": null, \"line_total\": 0 }\n  ],\n  \"document_discount\": null,\n  \"subtotal\": null,\n  \"vat_rate\": null,\n  \"vat\": null,\n  \"total\": null,\n  \"prices_include_vat\": false,\n  \"unreadable_fields\": [],\n  \"notes\": \"\"\n}\n\nRules:\n- subtotal = the printed amount before VAT (סה\"כ לפני מע\"מ / סכום חייב). vat = the printed VAT amount (מע\"מ). total = the printed amount to pay including VAT (סה\"כ לתשלום).\n- prices_include_vat = true only if the line prices on the document already include VAT.\n- One entry in lines per printed item row, in order. Do not merge or split rows. Skip rows that are only headings, deposits text or notes.\n- discount_pct is a per-line discount percent if printed, else null. document_discount is a discount amount for the whole document if printed, else null.\n- If a document in the file is not a supplier document, still give it an entry with is_supplier_document false and the rest null or empty.\n- Dates printed as DD/MM/YY or DD/MM/YYYY are day first. Convert to YYYY-MM-DD.\n- notes: anything unusual in one short sentence (handwritten changes, stamp over numbers, two documents in one photo), else \"\".\n",
+        "inputType": "binary",
+        "binaryPropertyName": "data",
+        "simplify": true,
+        "options": {
+          "maxTokens": 16000
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "2006dc7c-e88d-4f32-a209-3b490ecbb76d",
+      "name": "Doc Rows",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3584,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "// Onboarding Docs rows for one file: one row per document Claude found, or one row with the reason\nfunction modelText(j) {\n  if (!j) return '';\n  if (typeof j === 'string') return j;\n  if (Array.isArray(j.content)) return j.content.map(c => (c && c.text) || '').join('\\n');\n  if (typeof j.content === 'string') return j.content;\n  if (typeof j.text === 'string') return j.text;\n  if (typeof j.output === 'string') return j.output;\n  if (Array.isArray(j.output)) return j.output.map(c => (c && (c.text || (c.content && modelText(c)))) || '').join('\\n');\n  if (j.message && j.message.content) return modelText(j.message);\n  return '';\n}\nfunction parseModel(text) {\n  const t = String(text || '').replace(/```(?:json)?/gi, '');\n  const a = t.indexOf('{'), b = t.lastIndexOf('}');\n  if (a < 0 || b <= a) return null;\n  try { return JSON.parse(t.slice(a, b + 1)); } catch (e) { return null; }\n}\n\nconst f = $('Prepare File').first().json;\nconst base = { Batch: [$('Create Batch').first().json.id], 'File Name': f.fileName };\nconst rows = [];\nconst row = o => rows.push(Object.assign({}, base, o));\nif (!f.readable) {\n  row({ Doc: f.fileName, Status: f.kind === 'other' ? 'Skipped' : 'Not Readable', Note: f.reason });\n} else {\n  const j = $input.first().json || {};\n  const err = j.error ? String(j.error.message || j.error) : '';\n  const parsed = err ? null : parseModel(modelText(j));\n  const docs = (parsed ? (Array.isArray(parsed.documents) ? parsed.documents : [parsed]) : []).filter(d => d && typeof d === 'object');\n  if (!docs.length) row({ Doc: f.fileName, Status: 'Not Readable', Note: err ? 'הקריאה נכשלה: ' + err.slice(0, 300) : 'לא התקבלה קריאה תקינה של המסמך' });\n  docs.forEach((d, i) => {\n    const isDoc = d.is_supplier_document !== false;\n    const r = {\n      Doc: f.fileName + (docs.length > 1 ? ' #' + (i + 1) : ''), Status: isDoc ? 'Read' : 'Skipped',\n      'Doc Type': String(d.doc_type || ''), 'Supplier Name Read': String(d.supplier_name || '').slice(0, 200),\n      'Supplier Tax ID Read': String(d.supplier_tax_id || '').replace(/\\D/g, ''), 'Doc Number': String(d.doc_number ?? '').slice(0, 60),\n      Lines: Array.isArray(d.lines) ? d.lines.length : 0, 'Raw JSON': JSON.stringify(d).slice(0, 95000),\n      Note: isDoc ? String(d.notes || '').slice(0, 1000) : 'לא מסמך ספק',\n    };\n    if (/^\\d{4}-\\d{2}-\\d{2}$/.test(d.doc_date || '')) r['Doc Date'] = d.doc_date;\n    row(r);\n  });\n}\nreturn rows.map(r => ({ json: r }));\n"
+      }
+    },
+    {
+      "id": "a6f22690-e6e9-43f2-bc59-a1cf796b34ab",
+      "name": "Read Image",
+      "type": "@n8n/n8n-nodes-langchain.anthropic",
+      "typeVersion": 1,
+      "position": [
+        3360,
+        300
+      ],
+      "parameters": {
+        "resource": "image",
+        "operation": "analyze",
+        "modelId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "claude-sonnet-5-5"
+        },
+        "text": "You read photos and scans of supplier documents from Israeli food businesses: tax invoices (חשבונית מס), delivery notes (תעודת משלוח), receipts (קבלה) and tax invoice receipts (חשבונית מס/קבלה). Text is mostly Hebrew, right to left.\n\nYour only job is to transcribe what is printed. Do not calculate, correct, complete or guess anything. If a value is printed but cut off, blurred or you are not sure of it, put null and add the field name to unreadable_fields. If a value is simply not printed on this document (for example prices on a delivery note), put null and do NOT list it in unreadable_fields. Copy numbers exactly as printed (no rounding). Copy Hebrew text exactly as printed.\n\nReturn ONLY one JSON object, no other text, in this exact shape:\n{\n  \"is_supplier_document\": true,\n  \"doc_type\": \"tax_invoice | delivery_note | receipt | tax_invoice_receipt | other\",\n  \"supplier_name\": \"name of the business that issued the document (the seller, not the customer)\",\n  \"supplier_tax_id\": \"the seller's ח.פ / ע.מ / עוסק מורשה number, digits only\",\n  \"doc_number\": \"the document number as printed\",\n  \"doc_date\": \"YYYY-MM-DD\",\n  \"lines\": [\n    { \"description\": \"item name as printed\", \"item_code\": \"supplier item code or null\", \"qty\": 0, \"unit\": \"ק\\\"ג / יח' / ארגז / ליטר as printed or null\", \"unit_price\": 0, \"discount_pct\": null, \"line_total\": 0 }\n  ],\n  \"document_discount\": null,\n  \"subtotal\": null,\n  \"vat_rate\": null,\n  \"vat\": null,\n  \"total\": null,\n  \"prices_include_vat\": false,\n  \"unreadable_fields\": [],\n  \"notes\": \"\"\n}\n\nRules:\n- subtotal = the printed amount before VAT (סה\"כ לפני מע\"מ / סכום חייב). vat = the printed VAT amount (מע\"מ). total = the printed amount to pay including VAT (סה\"כ לתשלום).\n- prices_include_vat = true only if the line prices on the document already include VAT.\n- One entry in lines per printed item row, in order. Do not merge or split rows. Skip rows that are only headings, deposits text or notes.\n- discount_pct is a per-line discount percent if printed, else null. document_discount is a discount amount for the whole document if printed, else null.\n- If the image is not a supplier document, set is_supplier_document to false and leave the rest null or empty.\n- Dates printed as DD/MM/YY or DD/MM/YYYY are day first. Convert to YYYY-MM-DD.\n- notes: anything unusual in one short sentence (handwritten changes, stamp over numbers, two documents in one photo), else \"\".\n",
+        "inputType": "binary",
+        "binaryPropertyName": "data",
+        "simplify": true,
+        "options": {
+          "maxTokens": 4096
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "accc4f9d-93b4-4cbe-8e1f-500fb91af376",
+      "name": "One File At A Time",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        2464,
+        200
+      ],
+      "parameters": {
+        "batchSize": 1,
+        "options": {}
+      }
+    },
+    {
+      "id": "d3e2e42a-7820-4955-9616-d6ec3aab2557",
+      "name": "Create Docs",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        3808,
+        300
+      ],
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "resource": "record",
+        "operation": "create",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Find Restaurant').first().json.fields?.['Base ID'] || 'none' }}"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ 'Onboarding Docs' }}"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "matchingColumns": [],
+          "value": {},
+          "schema": [
+            {
+              "id": "Doc",
+              "displayName": "Doc",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Batch",
+              "displayName": "Batch",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Status",
+              "displayName": "Status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "File Name",
+              "displayName": "File Name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Doc Type",
+              "displayName": "Doc Type",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Supplier Name Read",
+              "displayName": "Supplier Name Read",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Supplier Tax ID Read",
+              "displayName": "Supplier Tax ID Read",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Doc Number",
+              "displayName": "Doc Number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Doc Date",
+              "displayName": "Doc Date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Lines",
+              "displayName": "Lines",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Raw JSON",
+              "displayName": "Raw JSON",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Note",
+              "displayName": "Note",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ]
+        },
+        "options": {
+          "typecast": true
+        }
+      }
+    },
+    {
+      "id": "5e02e001-f255-44aa-9d59-43940f6738bc",
+      "name": "Attach?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        4032,
+        300
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "leftValue": "={{ $('Prepare File').first().json.attachable }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "46e66759-a983-4eee-8e3d-c02198847395",
+      "name": "Attach File",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        4256,
+        200
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "=https://content.airtable.com/v0/{{ $('Find Restaurant').first().json.fields?.['Base ID'] || 'none' }}/{{ $json.id }}/Image/uploadAttachment",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "airtableOAuth2Api",
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ contentType: $('Prepare File').first().json.mimeType, filename: $('Prepare File').first().json.fileName, file: $('Prepare File').first().json.fileB64 }) }}",
+        "options": {}
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "a8c3eb0d-7dfd-438a-9a30-2f9c747ad7a5",
+      "name": "Batch Failed",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        2912,
+        -100
+      ],
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "resource": "record",
+        "operation": "update",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Find Restaurant').first().json.fields?.['Base ID'] || 'none' }}"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ 'Onboarding Batches' }}"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "matchingColumns": [
+            "id"
+          ],
+          "value": {
+            "id": "={{ $('Create Batch').first().json.id }}",
+            "Status": "Failed",
+            "Notes": "={{ 'בניית הקטלוג נכשלה: ' + String($json.error?.message || $json.error || 'שגיאה לא ידועה').slice(0, 500) }}"
+          },
+          "schema": [
+            {
+              "id": "id",
+              "displayName": "id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Status",
+              "displayName": "Status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Notes",
+              "displayName": "Notes",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ]
+        },
+        "options": {
+          "typecast": true
+        }
+      }
+    },
+    {
+      "id": "1bc72acb-04b1-4bb6-a1fd-dd3aa55dfdcf",
+      "name": "Alert Failed",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        3136,
+        -100
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "sendMessage",
+        "chatId": "={{ $('Get Config').first().json.fields?.['Alert Chat ID'] || 'YOUR_TELEGRAM_CHAT_ID' }}",
+        "text": "={{ (() => { const esc = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); return '<b>קליטת קטלוג נכשלה – ' + esc($('Find Restaurant').first().json.fields?.Name || $('Read Form').first().json.restaurant) + '</b>\\n' + esc($('Batch Failed').first().json.fields?.Notes || '') + '\\nהמסמכים נשמרו ב-Onboarding Docs. אפשר להריץ את R4b ידנית על ההעלאה.'; })() }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "disable_web_page_preview": true,
+          "parse_mode": "HTML"
+        }
+      }
+    },
+    {
+      "id": "810dccdb-ad0f-4e80-8236-6af000edffce",
+      "name": "Sticky Note 59255c59",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        0,
+        -320
+      ],
+      "parameters": {
+        "content": "## R4a – Catalog Upload\nטופס (התחברות ל-n8n): קוד מסעדה, מי מעלה, קבצים (תמונות, PDF, ZIP). העלאה → Onboarding Batches (Reading).\nכל קובץ בנפרד: Claude קורא כמו R2a; PDF יכול להכיל כמה מסמכים. כל מסמך → שורה ב-Onboarding Docs עם הצילום. קובץ שלא נקרא → שורה עם סיבה, לא הולך לאיבוד.\nבסוף: R4b בונה את ההצעה ושולח קישור. כשל ב-R4b → העלאה Failed + טלגרם.",
+        "color": 4,
+        "width": 520,
+        "height": 200
+      }
+    }
+  ],
+  "connections": {
+    "Upload Files": {
+      "main": [
+        [
+          {
+            "node": "Read Form",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Form": {
+      "main": [
+        [
+          {
+            "node": "Find Restaurant",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find Restaurant": {
+      "main": [
+        [
+          {
+            "node": "Known Restaurant?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Known Restaurant?": {
+      "main": [
+        [
+          {
+            "node": "Get Config",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Stop: Unknown Restaurant",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Config": {
+      "main": [
+        [
+          {
+            "node": "Create Batch",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create Batch": {
+      "main": [
+        [
+          {
+            "node": "Split Uploads",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split Uploads": {
+      "main": [
+        [
+          {
+            "node": "ZIP?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "ZIP?": {
+      "main": [
+        [
+          {
+            "node": "Unzip",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "All Files",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Unzip": {
+      "main": [
+        [
+          {
+            "node": "Split ZIP Files",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split ZIP Files": {
+      "main": [
+        [
+          {
+            "node": "All Files",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "All Files": {
+      "main": [
+        [
+          {
+            "node": "One File At A Time",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Proposal (R4b)": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Batch Failed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare File": {
+      "main": [
+        [
+          {
+            "node": "Can Read?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Can Read?": {
+      "main": [
+        [
+          {
+            "node": "PDF?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Doc Rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "PDF?": {
+      "main": [
+        [
+          {
+            "node": "Read PDF",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Read Image",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read PDF": {
+      "main": [
+        [
+          {
+            "node": "Doc Rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Doc Rows": {
+      "main": [
+        [
+          {
+            "node": "Create Docs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Image": {
+      "main": [
+        [
+          {
+            "node": "Doc Rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "One File At A Time": {
+      "main": [
+        [
+          {
+            "node": "Build Proposal (R4b)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Prepare File",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create Docs": {
+      "main": [
+        [
+          {
+            "node": "Attach?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Attach?": {
+      "main": [
+        [
+          {
+            "node": "Attach File",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "One File At A Time",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Attach File": {
+      "main": [
+        [
+          {
+            "node": "One File At A Time",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Batch Failed": {
+      "main": [
+        [
+          {
+            "node": "Alert Failed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Jerusalem"
+  },
+  "pinData": {}
+}

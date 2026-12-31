@@ -1,0 +1,1010 @@
+{
+  "name": "R5e1 - Show Calendar Sync",
+  "nodes": [
+    {
+      "id": "196ebea0-5401-470f-a8f3-3458a10cf17e",
+      "name": "Daily 06:10",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "days",
+              "daysInterval": 1,
+              "triggerAtHour": 6,
+              "triggerAtMinute": 10
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "09c6bfa2-4f1b-4802-8e9c-f9fd3e980496",
+      "name": "Get Active Restaurants",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        224,
+        100
+      ],
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "resource": "record",
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_DIRECTORY_BASE_ID"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "Restaurants"
+        },
+        "filterByFormula": "AND({Active}, {Base ID} != '', {Code} != '')",
+        "returnAll": true,
+        "options": {}
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "15eff542-5f11-4a07-9ea1-8482d81144a8",
+      "name": "Run Now",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        200
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "e82e6d6e-0c81-4443-8d85-52e62a74926c",
+      "name": "Get Settings",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        672,
+        0
+      ],
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "resource": "record",
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Loop Restaurants').first().json.fields['Base ID'] }}"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "Settings"
+        },
+        "returnAll": true,
+        "options": {}
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "59672ba1-84fe-4272-8531-adc8330c9a21",
+      "name": "Events Mode?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        896,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "leftValue": "={{ $json.fields?.['Demand Mode'] === 'Events' && /^https?:\\/\\//.test(String($json.fields?.['Events Source URL'] || '')) }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "6da2db80-7660-4b84-8f97-476c0c6caecb",
+      "name": "Get Events",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        1120,
+        -100
+      ],
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "resource": "record",
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Loop Restaurants').first().json.fields['Base ID'] }}"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "Events"
+        },
+        "returnAll": true,
+        "options": {}
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "eedd17f8-b9a1-4e2d-820f-616edb232374",
+      "name": "Loop Restaurants",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        448,
+        100
+      ],
+      "parameters": {
+        "batchSize": 1,
+        "options": {}
+      }
+    },
+    {
+      "id": "e1c0a735-13c2-47e9-94b0-26605bff9ef7",
+      "name": "Page Rows",
+      "type": "n8n-nodes-base.html",
+      "typeVersion": 1.2,
+      "position": [
+        1568,
+        -200
+      ],
+      "parameters": {
+        "operation": "extractHtmlContent",
+        "sourceData": "json",
+        "dataPropertyName": "data",
+        "extractionValues": {
+          "values": [
+            {
+              "key": "rows",
+              "cssSelector": "article.event-listing-item",
+              "returnValue": "html",
+              "returnArray": true
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "7cdad88e-6917-481c-a584-83baed85d20c",
+      "name": "Split Rows",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1.1,
+      "position": [
+        1792,
+        -200
+      ],
+      "parameters": {
+        "fieldToSplitOut": "rows",
+        "options": {}
+      },
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "ea3034fe-948e-46d8-a7bc-ba68a2ec521e",
+      "name": "Row Fields",
+      "type": "n8n-nodes-base.html",
+      "typeVersion": 1.2,
+      "position": [
+        2016,
+        -200
+      ],
+      "parameters": {
+        "operation": "extractHtmlContent",
+        "sourceData": "json",
+        "dataPropertyName": "rows",
+        "extractionValues": {
+          "values": [
+            {
+              "key": "dt",
+              "cssSelector": "time",
+              "returnValue": "attribute",
+              "attribute": "datetime",
+              "returnArray": false
+            },
+            {
+              "key": "title",
+              "cssSelector": "h2",
+              "returnValue": "text",
+              "returnArray": false
+            },
+            {
+              "key": "href",
+              "cssSelector": "a[href*=\"/event/\"]",
+              "returnValue": "attribute",
+              "attribute": "href",
+              "returnArray": false
+            },
+            {
+              "key": "state",
+              "cssSelector": "[data-qa=\"list-event-state\"]",
+              "returnValue": "text",
+              "returnArray": false
+            }
+          ]
+        },
+        "options": {}
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "f653e7a9-5ac9-405f-a50d-8e8bf58bcbed",
+      "name": "Listing Row",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        2240,
+        -200
+      ],
+      "parameters": {
+        "mode": "manual",
+        "includeOtherFields": false,
+        "options": {},
+        "assignments": {
+          "assignments": [
+            {
+              "id": "l1",
+              "name": "dateText",
+              "type": "string",
+              "value": "={{ /^\\d{4}-\\d{2}-\\d{2}/.test(String($json.dt || '')) ? $json.dt.slice(8, 10) + '.' + $json.dt.slice(5, 7) + '.' + $json.dt.slice(0, 4) : '' }}"
+            },
+            {
+              "id": "l2",
+              "name": "timeText",
+              "type": "string",
+              "value": "={{ String($json.dt || '').slice(11, 16) }}"
+            },
+            {
+              "id": "l3",
+              "name": "title",
+              "type": "string",
+              "value": "={{ $json.title || '' }}"
+            },
+            {
+              "id": "l4",
+              "name": "url",
+              "type": "string",
+              "value": "={{ !$json.href ? '' : /^https?:\\/\\//.test($json.href) ? $json.href : String($('Get Settings').first().json.fields['Events Source URL']).match(/^https?:\\/\\/[^/]+/)[0] + $json.href }}"
+            },
+            {
+              "id": "l5",
+              "name": "statusText",
+              "type": "string",
+              "value": "={{ $json.state || '' }}"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "e33384b4-f63d-4ee9-a887-13072248ba9a",
+      "name": "Sync Plan",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2464,
+        -200
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "// R5e1 – show calendar sync for one restaurant. Logic from events_core.js (test_events.js) + glue (test_r5e1_glue.js).\nconst DEFAULTS = {\n  defaultGuestsPct: 60,     // show without an estimate: % of Venue Capacity (Settings.Default Guests %)\n  minGuestsForSuggestion: 300,\n  minIntervalsForSuggestion: 3,\n  suggestChangePct: 15,\n  pastYearGraceDays: 30,    // \"23.11\" seen in December is still this year if within 30 days back\n};\n\n// .../event/show-name-venue-12345678/  ->  \"12345678\"\nfunction eventIdFromUrl(url) {\n  const m = decodeURIComponentSafe(String(url || '')).match(/-(\\d{5,})\\/?(?:[?#].*)?$/);\n  return m ? m[1] : null;\n}\n\nfunction decodeURIComponentSafe(s) {\n  try { return decodeURIComponent(s); } catch (e) { return s; }\n}\n\n// \"לא זמין\" on the venue site = no tickets left, so it is Sold Out: planned at full capacity.\nconst STATUS = [\n  { re: /אזלו|sold\\s*out|לא\\s*זמין|unavailable/i, value: 'Sold Out' },\n  { re: /זמין|available/i, value: 'Available' },\n];\n\nfunction mapStatus(text) {\n  const t = String(text || '');\n  for (const s of STATUS) if (s.re.test(t)) return s.value;\n  return 'Unknown';\n}\n\nfunction pad(n) { return String(n).padStart(2, '0'); }\n\nfunction iso(y, m, d) { return y + '-' + pad(m) + '-' + pad(d); }\n\nfunction daysBetween(a, b) { return Math.round((new Date(b + 'T00:00:00Z') - new Date(a + 'T00:00:00Z')) / 86400000); }\n\n// The listing shows \"23.11\" (or \"23.11.2026\"). The year is inferred: this year, unless that date is more than\n// 30 days in the past, then next year (a January show seen in December).\nfunction parseDate(text, today, opts) {\n  const o = Object.assign({}, DEFAULTS, opts || {});\n  const m = String(text || '').match(/(\\d{1,2})[./](\\d{1,2})(?:[./](\\d{2,4}))?/);\n  if (!m) return null;\n  const d = Number(m[1]), mo = Number(m[2]);\n  if (m[3]) {\n    const y = Number(m[3].length === 2 ? '20' + m[3] : m[3]);\n    return iso(y, mo, d);\n  }\n  const y0 = Number(today.slice(0, 4));\n  const candidate = iso(y0, mo, d);\n  return daysBetween(candidate, today) > o.pastYearGraceDays ? iso(y0 + 1, mo, d) : candidate;\n}\n\nfunction parseTime(text) {\n  const m = String(text || '').match(/(\\d{1,2}):(\\d{2})/);\n  return m ? pad(Number(m[1])) + ':' + m[2] : null;\n}\n\n// row: {dateText, timeText, title, url, statusText} as extracted from the venue page\nfunction parseListingRow(row, today, opts) {\n  const id = eventIdFromUrl(row.url);\n  const date = parseDate(row.dateText, today, opts);\n  if (!id || !date) return null;\n  return {\n    key: id,\n    date,\n    time: parseTime(row.timeText),\n    title: String(row.title || '').replace(/\\s+/g, ' ').trim(),\n    url: row.url,\n    siteStatus: mapStatus(row.statusText),\n  };\n}\n\n// existing: Events rows from Airtable [{id, key, date, time, title, siteStatus, source}]\n// scraped:  parsed rows from all pages of this run\n// complete: true only if every page was read without errors (otherwise nothing is marked Removed)\n// Returns {create, update:[{id, fields, changes}], removed:[{id, ...}], alerts:[text]}\nfunction diffEvents(existing, scraped, today, complete) {\n  const byKey = Object.fromEntries((existing || []).filter(e => e.key).map(e => [e.key, e]));\n  const seen = new Set();\n  const create = [], update = [], removed = [], alerts = [];\n  for (const s of scraped || []) {\n    if (seen.has(s.key)) continue;\n    seen.add(s.key);\n    const e = byKey[s.key];\n    if (!e) {\n      create.push(s);\n      if (s.date >= today && daysBetween(today, s.date) <= 14) alerts.push('הופעה חדשה בשבועיים הקרובים: ' + label(s));\n      continue;\n    }\n    const changes = [];\n    if (e.date !== s.date) changes.push('תאריך ' + e.date + ' → ' + s.date);\n    if ((e.time || null) !== (s.time || null)) changes.push('שעה ' + (e.time || '?') + ' → ' + (s.time || '?'));\n    if (e.title !== s.title) changes.push('שם');\n    if (e.siteStatus !== s.siteStatus) changes.push('סטטוס ' + (e.siteStatus || '?') + ' → ' + s.siteStatus);\n    if (changes.length) {\n      update.push({ id: e.id, fields: s, changes });\n      const important = changes.filter(c => !c.startsWith('שם'));\n      if (s.date >= today && important.length) alerts.push(label(s) + ': ' + important.join(', '));\n    }\n  }\n  if (complete) {\n    for (const e of existing || []) {\n      if (e.source === 'Manual' || !e.key || seen.has(e.key)) continue;\n      if (e.date >= today && e.siteStatus !== 'Removed') {\n        removed.push(e);\n        alerts.push('הופעה ירדה מהאתר (אולי בוטלה): ' + label(e));\n      }\n    }\n  }\n  return { create, update, removed, alerts };\n}\n\nfunction label(e) {\n  return e.date.slice(8, 10) + '/' + e.date.slice(5, 7) + (e.time ? ' ' + e.time : '') + ' ' + e.title;\n}\n\n// R5e1 glue: venue pages -> events_core (parseListingRow, diffEvents) -> rows to write. Pasted after events_core.\nconst sn = v => (v && typeof v === 'object' && !Array.isArray(v)) ? v.name : (v || '');\nconst eh = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\n\n/**\n * pages: HTML of every page read (in order). rows: [{dateText, timeText, title, url, statusText}] from the HTML nodes.\n * existingRecs: Events records [{id, fields}]. complete is decided here: at least one page, and events on page 1.\n * Returns {complete, creates, updates, alert, counts}.\n */\nfunction syncPlan(restaurantName, pages, rows, existingRecs, todayIso, nowIso) {\n  const first = String(pages[0] || '');\n  const complete = pages.length > 0 && /event-listing-item/.test(first);\n  const stated = Number((first.match(/(\\d+)\\s*אירועים/) || [])[1]) || null;\n  const scraped = rows.map(r => parseListingRow(r, todayIso)).filter(Boolean);\n  const unparsed = rows.length - scraped.length;\n  const existing = existingRecs.filter(r => r && r.id).map(r => ({\n    id: r.id, key: String(r.fields.Key || ''), date: String(r.fields.Date || '').slice(0, 10), time: r.fields.Time || null,\n    title: r.fields.Title || '', siteStatus: sn(r.fields['Site Status']) || 'Unknown', source: sn(r.fields.Source) || 'Site', note: r.fields.Note || '',\n  }));\n  const d = diffEvents(existing, scraped, todayIso, complete);\n  const unique = new Set(scraped.map(s => s.key));\n\n  const siteFields = s => ({ Event: label(s), Key: s.key, Date: s.date, Time: s.time || '', Title: s.title, URL: s.url, 'Site Status': s.siteStatus });\n  const creates = d.create.map(s => Object.assign(siteFields(s), { Source: 'Site', 'Last Seen At': nowIso }));\n  const byId = {};\n  for (const e of existing) if (e.key && unique.has(e.key)) byId[e.id] = { id: e.id, 'Last Seen At': nowIso };\n  for (const u of d.update) Object.assign(byId[u.id] = byId[u.id] || { id: u.id }, siteFields(u.fields));\n  for (const e of d.removed) byId[e.id] = { id: e.id, 'Site Status': 'Removed', Note: (e.note ? e.note + '\\n' : '') + 'ירד מהאתר ב-' + todayIso };\n  const updates = Object.values(byId);\n\n  const warn = [];\n  if (!complete) warn.push('לוח ההופעות לא נקרא (אין הופעות בעמוד הראשון). לא סומנו הופעות שירדו מהאתר.');\n  if (complete && unparsed) warn.push(unparsed + ' שורות בלוח לא זוהו. אולי מבנה הדף השתנה.');\n  if (complete && stated && stated !== unique.size) warn.push('באתר כתוב ' + stated + ' אירועים, נקראו ' + unique.size + '.');\n  const lines = warn.concat(d.alerts);\n  const alert = lines.length ? '<b>לוח ההופעות – ' + eh(restaurantName) + '</b>\\n' + lines.map(l => '• ' + eh(l)).join('\\n') : '';\n  return {\n    complete, creates, updates, alert,\n    counts: { pages: pages.length, rows: rows.length, events: unique.size, stated, unparsed, created: creates.length,\n      changed: d.update.length, removed: d.removed.length, seen: updates.length - d.update.length - d.removed.length },\n  };\n}\n\nconst restaurant = $('Loop Restaurants').first().json.fields || {};\nconst settings = $('Get Settings').first().json.fields || {};\nconst pages = $('Fetch Pages').all().map(i => String(i.json.data || ''));\nconst rows = $('Listing Row').all().map(i => i.json).filter(r => r && (r.url || r.dateText || r.title));\nconst existing = $('Get Events').all().map(i => i.json).filter(r => r && r.id);\nconst today = $now.setZone('Asia/Jerusalem').toISODate();\nconst o = syncPlan(settings['Business Name'] || restaurant.Code || '', pages, rows, existing, today, new Date().toISOString());\nreturn [{ json: Object.assign({ restaurant: restaurant.Code, chatId: String(settings['Alert Chat ID'] || '') }, o) }];\n"
+      }
+    },
+    {
+      "id": "e76e0930-93d4-4df8-a35c-cf98fd9590fa",
+      "name": "Not Read",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1568,
+        100
+      ],
+      "parameters": {
+        "mode": "manual",
+        "includeOtherFields": false,
+        "options": {},
+        "assignments": {
+          "assignments": [
+            {
+              "id": "n1",
+              "name": "chatId",
+              "type": "string",
+              "value": "={{ String($('Get Settings').first().json.fields['Alert Chat ID'] || '') }}"
+            },
+            {
+              "id": "n2",
+              "name": "text",
+              "type": "string",
+              "value": "={{ '<b>לוח ההופעות – ' + String($('Get Settings').first().json.fields['Business Name'] || $('Loop Restaurants').first().json.fields.Code).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;') + '</b>\\n• לוח ההופעות לא נקרא (שגיאה בקריאת האתר). לא סומנו הופעות שירדו מהאתר, ושום דבר לא השתנה.' }}"
+            }
+          ]
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "2c490484-88be-4f1d-910b-105f402ca548",
+      "name": "Not Read Alert",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1792,
+        100
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "sendMessage",
+        "chatId": "={{ $json.chatId }}",
+        "text": "={{ $json.text }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "disable_web_page_preview": true,
+          "parse_mode": "HTML"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "609270a1-e7b0-48c3-8abe-448080ef8578",
+      "name": "New Events",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1.1,
+      "position": [
+        2688,
+        -400
+      ],
+      "parameters": {
+        "fieldToSplitOut": "creates",
+        "options": {}
+      }
+    },
+    {
+      "id": "e8c43835-38c9-4b06-bfdc-afbf3480c4ce",
+      "name": "Create Events",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        2912,
+        -400
+      ],
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "resource": "record",
+        "operation": "create",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Loop Restaurants').first().json.fields['Base ID'] }}"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "Events"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [],
+          "schema": []
+        },
+        "options": {
+          "typecast": true
+        }
+      }
+    },
+    {
+      "id": "967c249e-9274-4ea4-94b2-3abcfb48ad68",
+      "name": "Event Updates",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1.1,
+      "position": [
+        2688,
+        -200
+      ],
+      "parameters": {
+        "fieldToSplitOut": "updates",
+        "options": {}
+      }
+    },
+    {
+      "id": "d976d909-0419-492a-9955-0e2ec2a618e4",
+      "name": "Update Events",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        2912,
+        -200
+      ],
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "resource": "record",
+        "operation": "update",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Loop Restaurants').first().json.fields['Base ID'] }}"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "Events"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [
+            "id"
+          ],
+          "schema": []
+        },
+        "options": {
+          "typecast": true
+        }
+      }
+    },
+    {
+      "id": "bf8e2ec6-dca7-44c9-b97c-a065cc31261b",
+      "name": "Alert?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2688,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "leftValue": "={{ !!$json.alert && !!$json.chatId }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "63261154-720d-4f8d-b60d-576e80ffab00",
+      "name": "Calendar Alert",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        2912,
+        -20
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "sendMessage",
+        "chatId": "={{ $json.chatId }}",
+        "text": "={{ $json.alert }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "disable_web_page_preview": true,
+          "parse_mode": "HTML"
+        }
+      }
+    },
+    {
+      "id": "071f237b-708c-45e1-bf5a-9e77ed0b739e",
+      "name": "Restaurant Done",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        2688,
+        200
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "c3525128-fe0e-4718-8276-f839b77ea0c6",
+      "name": "Sticky Note 4ab4526e",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        0,
+        -420
+      ],
+      "parameters": {
+        "content": "## R5e1 – Show Calendar Sync\nכל יום 06:10 + ידני. רק מסעדות עם Settings.Demand Mode = Events. האתר חוסם קריאה רגילה, לכן הקריאה דרך Firecrawl (קרדיטים של n8n, בלי מפתח): עמוד 1, מספר העמודים מקישורי pnum (מקסימום 10), ואז כל העמודים (maxAge 0 = בלי cache, שנייה בין עמודים). עמוד אחד בלי הופעות = לא נקרא, שום דבר לא נכתב, התראה.\nCode רק ל-parseListingRow ו-diffEvents (events_core.js). create / update לפי Key, Removed רק בקריאה מלאה, Last Seen At לכל מה שנראה. Expected / Actual Guests לא נכתבים לעולם. טלגרם רק כשיש שינוי.",
+        "width": 760,
+        "height": 220
+      }
+    },
+    {
+      "id": "a236a0c7-7130-4864-b798-db50c00dd202",
+      "name": "Scrape First",
+      "type": "@mendable/n8n-nodes-firecrawl.firecrawl",
+      "typeVersion": 1,
+      "position": [
+        1344,
+        -100
+      ],
+      "parameters": {
+        "resource": "Scraping",
+        "operation": "scrape",
+        "url": "={{ $('Get Settings').first().json.fields['Events Source URL'] }}",
+        "useCustomBody": true,
+        "customBody": "={{ JSON.stringify({ url: $('Get Settings').first().json.fields['Events Source URL'], formats: ['rawHtml'], onlyMainContent: false, maxAge: 0, timeout: 60000 }) }}"
+      },
+      "onError": "continueErrorOutput",
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 5000,
+      "executeOnce": true
+    },
+    {
+      "id": "a438884c-98eb-45b7-a18c-a8e19e52e731",
+      "name": "Page List",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1568,
+        -100
+      ],
+      "parameters": {
+        "mode": "manual",
+        "includeOtherFields": false,
+        "options": {},
+        "assignments": {
+          "assignments": [
+            {
+              "id": "p1",
+              "name": "pages",
+              "type": "array",
+              "value": "={{ Array.from({ length: Math.min(10, Math.max(1, ...(String($json.data?.rawHtml || '').match(/pnum=\\d+/g) || []).map(s => Number(s.slice(5))))) }, (_, i) => String($('Get Settings').first().json.fields['Events Source URL']) + (String($('Get Settings').first().json.fields['Events Source URL']).includes('?') ? '&' : '?') + 'pnum=' + (i + 1)) }}"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "be21e057-3fb2-41de-ba6e-1eceb4a7c8a8",
+      "name": "Split Pages",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1.1,
+      "position": [
+        1792,
+        -100
+      ],
+      "parameters": {
+        "fieldToSplitOut": "pages",
+        "options": {}
+      }
+    },
+    {
+      "id": "d79a0c83-21ba-43e4-9673-0e91f813375e",
+      "name": "Scrape Pages",
+      "type": "@mendable/n8n-nodes-firecrawl.firecrawl",
+      "typeVersion": 1,
+      "position": [
+        2016,
+        -100
+      ],
+      "parameters": {
+        "resource": "Scraping",
+        "operation": "scrape",
+        "url": "={{ $json.pages }}",
+        "useCustomBody": true,
+        "customBody": "={{ JSON.stringify({ url: $json.pages, formats: ['rawHtml'], onlyMainContent: false, maxAge: 0, timeout: 60000 }) }}",
+        "requestOptions": {
+          "batching": {
+            "batch": {
+              "batchSize": 1,
+              "batchInterval": 1000
+            }
+          }
+        }
+      },
+      "onError": "continueRegularOutput",
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 5000
+    },
+    {
+      "id": "e70bee12-afea-4de3-bc1e-73b5da165263",
+      "name": "All Pages Read?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2240,
+        -100
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "leftValue": "={{ $('Scrape Pages').all().length === $('Page List').first().json.pages.length && $('Scrape Pages').all().every(i => /<article[^>]*event-listing-item/.test(String(i.json.data?.rawHtml || ''))) }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "fd337b58-ae1c-44d1-8a5b-e68a406ea810",
+      "name": "Fetch Pages",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        2464,
+        -200
+      ],
+      "parameters": {
+        "mode": "manual",
+        "includeOtherFields": false,
+        "options": {},
+        "assignments": {
+          "assignments": [
+            {
+              "id": "f1",
+              "name": "data",
+              "type": "string",
+              "value": "={{ String($json.data?.rawHtml || '') }}"
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Daily 06:10": {
+      "main": [
+        [
+          {
+            "node": "Get Active Restaurants",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Active Restaurants": {
+      "main": [
+        [
+          {
+            "node": "Loop Restaurants",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run Now": {
+      "main": [
+        [
+          {
+            "node": "Get Active Restaurants",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Settings": {
+      "main": [
+        [
+          {
+            "node": "Events Mode?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Events Mode?": {
+      "main": [
+        [
+          {
+            "node": "Get Events",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Loop Restaurants",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Loop Restaurants": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Get Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Page Rows": {
+      "main": [
+        [
+          {
+            "node": "Split Rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split Rows": {
+      "main": [
+        [
+          {
+            "node": "Row Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Row Fields": {
+      "main": [
+        [
+          {
+            "node": "Listing Row",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Listing Row": {
+      "main": [
+        [
+          {
+            "node": "Sync Plan",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sync Plan": {
+      "main": [
+        [
+          {
+            "node": "New Events",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Event Updates",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Alert?",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Restaurant Done",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Not Read": {
+      "main": [
+        [
+          {
+            "node": "Not Read Alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Not Read Alert": {
+      "main": [
+        [
+          {
+            "node": "Loop Restaurants",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "New Events": {
+      "main": [
+        [
+          {
+            "node": "Create Events",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Event Updates": {
+      "main": [
+        [
+          {
+            "node": "Update Events",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Alert?": {
+      "main": [
+        [
+          {
+            "node": "Calendar Alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Restaurant Done": {
+      "main": [
+        [
+          {
+            "node": "Loop Restaurants",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Events": {
+      "main": [
+        [
+          {
+            "node": "Scrape First",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Scrape First": {
+      "main": [
+        [
+          {
+            "node": "Page List",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Not Read",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Page List": {
+      "main": [
+        [
+          {
+            "node": "Split Pages",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split Pages": {
+      "main": [
+        [
+          {
+            "node": "Scrape Pages",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Scrape Pages": {
+      "main": [
+        [
+          {
+            "node": "All Pages Read?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "All Pages Read?": {
+      "main": [
+        [
+          {
+            "node": "Fetch Pages",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Not Read",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Pages": {
+      "main": [
+        [
+          {
+            "node": "Page Rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Jerusalem"
+  },
+  "pinData": {}
+}

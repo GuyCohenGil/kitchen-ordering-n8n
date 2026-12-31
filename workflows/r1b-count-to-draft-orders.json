@@ -1,0 +1,1299 @@
+{
+  "name": "R1b - Count to Draft Orders",
+  "nodes": [
+    {
+      "id": "2946bbee-851a-407f-a244-4bd9b3a7bd51",
+      "name": "From Intake",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "inputSource": "workflowInputs",
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "text",
+              "type": "string"
+            },
+            {
+              "name": "countedBy",
+              "type": "string"
+            },
+            {
+              "name": "source",
+              "type": "string"
+            },
+            {
+              "name": "date",
+              "type": "string"
+            },
+            {
+              "name": "baseId",
+              "type": "string"
+            },
+            {
+              "name": "restaurant",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "7e30bb80-655a-4ff2-8379-b1521a2e1e00",
+      "name": "Normalize Input",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        240,
+        100
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "n1",
+              "name": "text",
+              "type": "string",
+              "value": "={{ String(($('From Intake').isExecuted ? $('From Intake') : $('Test Count')).item.json.body?.text ?? ($('From Intake').isExecuted ? $('From Intake') : $('Test Count')).item.json.text ?? '') }}"
+            },
+            {
+              "id": "n2",
+              "name": "countedBy",
+              "type": "string",
+              "value": "={{ String(($('From Intake').isExecuted ? $('From Intake') : $('Test Count')).item.json.body?.countedBy ?? ($('From Intake').isExecuted ? $('From Intake') : $('Test Count')).item.json.countedBy ?? '').trim() || 'צוות' }}"
+            },
+            {
+              "id": "n3",
+              "name": "source",
+              "type": "string",
+              "value": "={{ ($('From Intake').isExecuted ? $('From Intake') : $('Test Count')).item.json.body?.source ?? ($('From Intake').isExecuted ? $('From Intake') : $('Test Count')).item.json.source ?? 'Test' }}"
+            },
+            {
+              "id": "n4",
+              "name": "date",
+              "type": "string",
+              "value": "={{ ((($('From Intake').isExecuted ? $('From Intake') : $('Test Count')).item.json.body?.date ?? ($('From Intake').isExecuted ? $('From Intake') : $('Test Count')).item.json.date) || $now.setZone('Asia/Jerusalem').toFormat('yyyy-MM-dd')) }}"
+            },
+            {
+              "id": "n5",
+              "name": "dayIndex",
+              "type": "number",
+              "value": "={{ DateTime.fromISO(((($('From Intake').isExecuted ? $('From Intake') : $('Test Count')).item.json.body?.date ?? ($('From Intake').isExecuted ? $('From Intake') : $('Test Count')).item.json.date) || $now.setZone('Asia/Jerusalem').toFormat('yyyy-MM-dd'))).weekday % 7 }}"
+            },
+            {
+              "id": "n6",
+              "name": "dayName",
+              "type": "string",
+              "value": "={{ ['ראשון','שני','שלישי','רביעי','חמישי','שישי','שבת'][DateTime.fromISO(((($('From Intake').isExecuted ? $('From Intake') : $('Test Count')).item.json.body?.date ?? ($('From Intake').isExecuted ? $('From Intake') : $('Test Count')).item.json.date) || $now.setZone('Asia/Jerusalem').toFormat('yyyy-MM-dd'))).weekday % 7] }}"
+            },
+            {
+              "id": "n7",
+              "name": "businessName",
+              "type": "string",
+              "value": "={{ String($('Get Settings').item.json.fields?.['Business Name'] ?? '').trim() }}"
+            },
+            {
+              "id": "n8",
+              "name": "formBaseUrl",
+              "type": "string",
+              "value": "={{ String($('Get Settings').item.json.fields?.['n8n Base URL'] || 'https://YOUR-N8N.app.n8n.cloud').trim().replace(/\\/+$/, '') + '/webhook/YOUR_ORDERS_PAGE_WEBHOOK_ID/pilot-orders/' + String(($('From Intake').isExecuted ? $('From Intake') : $('Test Count')).item.json.body?.restaurant ?? ($('From Intake').isExecuted ? $('From Intake') : $('Test Count')).item.json.restaurant ?? '').trim() }}"
+            },
+            {
+              "id": "n9",
+              "name": "nowMin",
+              "type": "number",
+              "value": "={{ (() => { const t = String(($('From Intake').isExecuted ? $('From Intake') : $('Test Count')).item.json.body?.time ?? ($('From Intake').isExecuted ? $('From Intake') : $('Test Count')).item.json.time ?? ''); const m = t.match(/^(\\d{1,2}):(\\d{2})$/); if (m) return Number(m[1]) * 60 + Number(m[2]); if (($('From Intake').isExecuted ? $('From Intake') : $('Test Count')).item.json.body?.date ?? ($('From Intake').isExecuted ? $('From Intake') : $('Test Count')).item.json.date) return 540; const n = $now.setZone('Asia/Jerusalem'); return n.hour * 60 + n.minute; })() }}"
+            },
+            {
+              "id": "n10",
+              "name": "datePrev",
+              "type": "string",
+              "value": "={{ DateTime.fromISO(((($('From Intake').isExecuted ? $('From Intake') : $('Test Count')).item.json.body?.date ?? ($('From Intake').isExecuted ? $('From Intake') : $('Test Count')).item.json.date) || $now.setZone('Asia/Jerusalem').toFormat('yyyy-MM-dd'))).minus({ days: 1 }).toFormat('yyyy-MM-dd') }}"
+            },
+            {
+              "id": "n11",
+              "name": "ordersFormula",
+              "type": "string",
+              "value": "={{ (() => { const d = DateTime.fromISO(((($('From Intake').isExecuted ? $('From Intake') : $('Test Count')).item.json.body?.date ?? ($('From Intake').isExecuted ? $('From Intake') : $('Test Count')).item.json.date) || $now.setZone('Asia/Jerusalem').toFormat('yyyy-MM-dd'))); const f = (fld, n) => \"DATETIME_FORMAT({\" + fld + \"}, 'YYYY-MM-DD') = '\" + d.plus({ days: n }).toFormat('yyyy-MM-dd') + \"'\"; return 'OR(' + [f('Order Date', 0), f('Order Date', 1), f('Delivery Date', 0), f('Delivery Date', 1), f('Delivery Date', 2), f('Delivery Date', 3), f('Delivery Date', 4)].join(', ') + ')'; })() }}"
+            },
+            {
+              "id": "n12",
+              "name": "baseId",
+              "type": "string",
+              "value": "={{ String(($('From Intake').isExecuted ? $('From Intake') : $('Test Count')).item.json.body?.baseId ?? ($('From Intake').isExecuted ? $('From Intake') : $('Test Count')).item.json.baseId ?? '').trim() }}"
+            },
+            {
+              "id": "n13",
+              "name": "restaurant",
+              "type": "string",
+              "value": "={{ String(($('From Intake').isExecuted ? $('From Intake') : $('Test Count')).item.json.body?.restaurant ?? ($('From Intake').isExecuted ? $('From Intake') : $('Test Count')).item.json.restaurant ?? '').trim() }}"
+            }
+          ]
+        },
+        "includeOtherFields": false,
+        "mode": "manual"
+      }
+    },
+    {
+      "id": "df777f68-8b15-40ba-b00b-9ef581b4694f",
+      "name": "Test Count",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.2,
+      "position": [
+        0,
+        200
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "pilot-count-test",
+        "responseMode": "lastNode",
+        "responseData": "firstEntryJson"
+      },
+      "disabled": true
+    },
+    {
+      "id": "b1dcd774-f456-4a21-a81d-82f92e940d96",
+      "name": "Get Active Suppliers",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        480,
+        100
+      ],
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "resource": "record",
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Normalize Input').first().json.baseId || 'none' }}"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "Suppliers"
+        },
+        "filterByFormula": "{Active}",
+        "returnAll": true
+      },
+      "retryOnFail": true,
+      "alwaysOutputData": true,
+      "executeOnce": true
+    },
+    {
+      "id": "3bcb3388-2394-4e42-a87f-650f62a69a0b",
+      "name": "Get Active Items",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        720,
+        100
+      ],
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "resource": "record",
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Normalize Input').first().json.baseId || 'none' }}"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "Items"
+        },
+        "filterByFormula": "{Active}",
+        "returnAll": true
+      },
+      "executeOnce": true,
+      "retryOnFail": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "ddd64841-ca30-459e-91ad-fbedf6dc5165",
+      "name": "Get Open Orders",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        960,
+        100
+      ],
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "resource": "record",
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Normalize Input').first().json.baseId || 'none' }}"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "Orders"
+        },
+        "filterByFormula": "={{ $('Normalize Input').first().json.ordersFormula }}",
+        "returnAll": true
+      },
+      "executeOnce": true,
+      "retryOnFail": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "6e0e5fa3-d3ef-4e59-890f-7a89be7c0e18",
+      "name": "Plan Orders",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1460,
+        100
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "\nconst DAYS = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת'];\n// מילת יחידה -> יחידת הספירה בטבלת Items\nconst UNITS = { 'קילוגרם': 'ק\"ג', 'ק\"ג': 'ק\"ג', 'קג': 'ק\"ג', 'קילו': 'ק\"ג', 'kg': 'ק\"ג', 'ליטר': 'ליטר', \"יח'\": 'יחידה', 'יחידות': 'יחידה', 'יחידה': 'יחידה',\n  // אריזות: פריט שנספר באריזה (פטריות בארגז), או המרה לפי Pack Size כשהפריט נספר בק\"ג/ליטר/יחידה\n  'ארגזים': 'ארגז', 'ארגז': 'ארגז', 'קרטונים': 'קרטון', 'קרטון': 'קרטון', \"קרט'\": 'קרטון', 'שקים': 'שק', 'שק': 'שק',\n  'חבילות': 'חבילה', 'חבילה': 'חבילה', 'מגשים': 'מגש', 'מגש': 'מגש' };\nconst unitOf = w => UNITS[String(w || '').trim().toLowerCase()] || String(w || '').trim();\nconst DAY_DONE_MIN = 16 * 60;   // ספירה אחרי השעה הזו: הצריכה של היום כבר ירדה מהמלאי\nconst NIGHT_END_MIN = 6 * 60;   // ספירה לפני השעה הזו שייכת למשמרת הסגירה של אתמול\nconst DRAFT_AHEAD_DAYS = 1;     // טיוטה נפתחת רק להזמנה של היום או של מחר\nconst HIGH_DAYS = 21;           // כמות מעל צריכה של 21 יום + מלאי ביטחון מסומנת כחשודה\n\nfunction norm(s) {\n  return String(s || '').replace(/[֑-ׇ]/g, '').replace(/[\"'״׳.,:;\\-–_()]/g, ' ').replace(/\\s+/g, ' ').trim().toLowerCase();\n}\n\n// מנקה שורה לפני קריאה: גרשיים עבריים ומסולסלים, תבליט בתחילת שורה, נקודה או אימוג'י בסוף\nfunction tidy(line) {\n  return String(line || '')\n    .replace(/[״”“„]/g, '\"').replace(/[׳’‘]/g, \"'\")\n    .replace(/^[\\s•*·]+/, '')\n    .replace(/[\\s.!?…‍-‏️☀-➿\\u{1F000}-\\u{1FAFF}]+$/u, '')\n    .trim();\n}\n\nfunction parseLines(text) {\n  const lines = String(text || '').split(/\\n|،|,(?![0-9])|(?<![0-9]),/).map(tidy).filter(Boolean);\n  const parsed = [];\n  const bad = [];\n  const unit = '(' + Object.keys(UNITS).sort((a, b) => b.length - a.length).map(u => u.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\\\$&')).join('|') + ')';\n  const nameFirst = new RegExp('^(.+?)[\\\\s:=\\\\-–]*([0-9]+(?:[.,][0-9]+)?)\\\\s*' + unit + '?\\\\s*$', 'i');\n  const numFirst = new RegExp('^([0-9]+(?:[.,][0-9]+)?)\\\\s*' + unit + '?\\\\s+(.+)$', 'i');\n  for (const raw of lines) {\n    let m = raw.match(nameFirst);\n    if (m && norm(m[1])) { parsed.push({ raw, name: m[1].trim(), qty: Number(m[2].replace(',', '.')), unit: m[3] ? UNITS[m[3].toLowerCase()] : '' }); continue; }\n    m = raw.match(numFirst);\n    if (m && norm(m[3])) { parsed.push({ raw, name: m[3].trim(), qty: Number(m[1].replace(',', '.')), unit: m[2] ? UNITS[m[2].toLowerCase()] : '' }); continue; }\n    bad.push(raw);\n  }\n  return { parsed, bad };\n}\n\n// מתי אפשר באמת להזמין מהספק, מתי זה מגיע, וכמה ימי שירות ההזמנה צריכה לכסות.\n// מחליף את coverage(): מתחשב בשעת הספירה ובשעת הסגירה (Cutoff) של הספק.\nfunction orderWindow(orderDays, todayIdx, nowMin, cutoff, leadDays) {\n  const idx = (orderDays || []).map(d => DAYS.indexOf(d)).filter(i => i >= 0);\n  if (!idx.length) return null;\n  const c = String(cutoff || '').match(/^(\\d{1,2}):(\\d{2})$/);\n  const cut = c ? Number(c[1]) * 60 + Number(c[2]) : 24 * 60;\n  const lead = Number(leadDays) || 0;\n  let place = -1, next = -1;\n  for (let k = 0; k < 15 && next < 0; k++) {\n    if (!idx.includes((todayIdx + k) % 7)) continue;\n    if (place < 0) { if (k > 0 || nowMin <= cut) place = k; }\n    else next = k;\n  }\n  const usageToday = nowMin < DAY_DONE_MIN ? 1 : 0;\n  return { placeIn: place, arrivesIn: place + lead, nextArrivesIn: next + lead, coverDays: next + lead - 1 + usageToday, usageToday };\n}\n\nfunction packsFor(dailyUsage, cov, safety, onHand, packSize) {\n  const need = Math.round((dailyUsage * cov + safety - onHand) * 10000) / 10000;\n  return { need, packs: Math.max(0, Math.ceil(need / (packSize || 1))) };\n}\n\nfunction makeToken() {\n  const abc = 'abcdefghijkmnpqrstuvwxyz23456789';\n  let t = '';\n  for (let i = 0; i < 24; i++) t += abc[Math.floor(Math.random() * abc.length)];\n  return t;\n}\n\nfunction addDays(iso, n) {\n  const d = new Date(iso + 'T12:00:00Z');\n  d.setUTCDate(d.getUTCDate() + n);\n  return d.toISOString().slice(0, 10);\n}\n\nfunction ddmm(iso) { return iso.slice(8, 10) + '/' + iso.slice(5, 7); }\nfunction dayOf(iso) { return DAYS[new Date(iso + 'T12:00:00Z').getUTCDay()]; }\nfunction num(n) { return String(Math.round(n * 100) / 100); }\n\n// ---- R5e Events mode: from events_core.js (test_events.js), copied verbatim. Own scope: addDays() and round() here\n// differ from the ones above. ----\nconst EV = (function () {\nconst DEFAULTS = {\n  defaultGuestsPct: 60,     // show without an estimate: % of Venue Capacity (Settings.Default Guests %)\n  minGuestsForSuggestion: 300,\n  minIntervalsForSuggestion: 3,\n  suggestChangePct: 15,\n  pastYearGraceDays: 30,    // \"23.11\" seen in December is still this year if within 30 days back\n};\n\nfunction pad(n) { return String(n).padStart(2, '0'); }\n\nfunction addDays(isoDate, n) {\n  const d = new Date(isoDate + 'T00:00:00Z');\n  d.setUTCDate(d.getUTCDate() + n);\n  return d.toISOString().slice(0, 10);\n}\n\n// settings: {venueCapacity, defaultGuestsPct}\n// Guests used for planning one event: actual (past) > expected > sold out = capacity > default % of capacity.\nfunction eventGuests(ev, settings, opts) {\n  const o = Object.assign({}, DEFAULTS, opts || {}, settings || {});\n  if (ev.siteStatus === 'Removed' || ev.cancelled) return { guests: 0, basis: 'removed' };\n  if (isCount(ev.actualGuests)) return { guests: Number(ev.actualGuests), basis: 'actual' };\n  if (isCount(ev.expectedGuests)) return { guests: Number(ev.expectedGuests), basis: 'expected' };\n  const cap = Number(o.venueCapacity) || 0;\n  if (ev.siteStatus === 'Sold Out' && cap) return { guests: cap, basis: 'sold out', assumed: true };\n  if (cap) return { guests: Math.round(cap * o.defaultGuestsPct / 100), basis: 'default', assumed: true };\n  return { guests: 0, basis: 'unknown', assumed: true };\n}\n\nfunction isCount(v) {\n  return v !== null && v !== undefined && v !== '' && Number.isFinite(Number(v)) && Number(v) >= 0;\n}\n\n// Keyed by the day the stock is needed. settings.prepLeadDays (Settings.Prep Lead Days, default 0):\n// prep for a show starts that many days before it, so its demand counts on that earlier day.\nfunction guestsByDay(events, settings, opts) {\n  const m = {};\n  const lead = Math.max(0, Number((settings || {}).prepLeadDays) || 0);\n  for (const ev of events || []) {\n    const g = eventGuests(ev, settings, opts);\n    const day = lead ? addDays(ev.date, -lead) : ev.date;\n    const d = (m[day] = m[day] || { guests: 0, events: [], assumed: [] });\n    d.guests += g.guests;\n    d.events.push({ title: ev.title, time: ev.time, guests: g.guests, basis: g.basis });\n    if (g.assumed) d.assumed.push(ev);\n  }\n  return m;\n}\n\n// item: {name, usagePerGuest, dailyUsage, countUnit}\n// No fixed daily part: staff meals are rung up as dishes and vary day to day, so they are part\n// of the measured usage per guest, not a separate constant.\n// days: ISO dates in the coverage window (same window R1b already computes)\n// Returns {demand, byDay:[{date, guests, demand}], notes:[...], fallback:boolean}\nfunction windowDemand(item, days, gByDay) {\n  const perGuest = Number(item.usagePerGuest);\n  const notes = [];\n  if (!(perGuest > 0)) {\n    // Not set up for events yet: keep the old behaviour so the order is not zero.\n    const du = Number(item.dailyUsage) || 0;\n    return { demand: round(du * days.length, 3), byDay: days.map(d => ({ date: d, guests: null, demand: du })), notes: ['אין צריכה לאדם, חושב לפי צריכה יומית'], fallback: true };\n  }\n  const byDay = days.map(d => {\n    const g = (gByDay[d] && gByDay[d].guests) || 0;\n    return { date: d, guests: g, demand: round(perGuest * g, 3) };\n  });\n  const demand = round(byDay.reduce((s, x) => s + x.demand, 0), 3);\n  return { demand, byDay, notes, fallback: false };\n}\n\n// Lines for the counter / orderer: which shows the order covers and what was assumed.\nfunction windowSummary(days, gByDay) {\n  const lines = [];\n  const assumed = [];\n  for (const d of days) {\n    const x = gByDay[d];\n    if (!x || !x.events.length) continue;\n    for (const e of x.events) lines.push(d.slice(8, 10) + '/' + d.slice(5, 7) + ' ' + e.title + ': ' + e.guests + (e.basis === 'expected' || e.basis === 'actual' ? '' : ' (הנחה)'));\n    for (const e of x.assumed) assumed.push(e.title);\n  }\n  const total = days.reduce((s, d) => s + ((gByDay[d] && gByDay[d].guests) || 0), 0);\n  return { total, lines, assumed, text: lines.length ? 'ההזמנה מכסה ' + lines.length + ' הופעות, ' + total + ' אנשים' : 'אין הופעות בתקופה שההזמנה מכסה' };\n}\n\nfunction round(n, d) {\n  const f = Math.pow(10, d == null ? 2 : d);\n  return Math.round(n * f) / f;\n}\n\nreturn { guestsByDay, windowDemand, windowSummary };\n})();\n\n// ev (R5e, Settings.Demand Mode = Events): { gByDay, link }. null = Daily, exactly as before.\n// Events mode: demand over every calendar day of the same order window = Usage per Guest × guests that day\n// (EV.windowDemand). Safety stock, on hand, inbound and pack rounding are unchanged.\nfunction plan(input, supplierRecs, itemRecs, orderRecs, countRecs, lineRecs, ev) {\n  const date = input.date;\n  const todayIdx = Number(input.dayIndex);\n  const nowMin = Number(input.nowMin);\n  const { parsed, bad } = parseLines(input.text);\n  const suppliers = supplierRecs.map(r => ({\n    id: r.id, name: r.fields.Supplier, orderDays: r.fields['Order Days'] || [], cutoff: r.fields.Cutoff || '',\n    lead: r.fields['Lead Days'] === undefined || r.fields['Lead Days'] === null ? 1 : Number(r.fields['Lead Days']) || 0,\n  }));\n  const supplierIds = new Set(suppliers.map(s => s.id));\n  const items = itemRecs\n    .filter(r => (r.fields.Supplier || []).some(id => supplierIds.has(id)))\n    .map(r => ({\n      id: r.id, name: r.fields.Item, supplierId: (r.fields.Supplier || []).find(id => supplierIds.has(id)),\n      keys: [r.fields.Item].concat(String(r.fields.Aliases || '').split('\\n')).map(norm).filter(Boolean),\n      unit: r.fields['Count Unit'] || '', packName: r.fields['Pack Name'] || 'יחידה', packSize: Number(r.fields['Pack Size']) || 1,\n      packUnit: unitOf(r.fields['Pack Name']), packSizeSet: Number(r.fields['Pack Size']) > 0,\n      dailyUsage: Number(r.fields['Daily Usage']) || 0, safety: Number(r.fields['Safety Stock']) || 0,\n      storage: r.fields.Storage || '', sort: Number(r.fields.Sort) || 0,\n      usagePerGuest: Number(r.fields['Usage per Guest']) || 0,\n    }));\n\n  // Events mode: the calendar days from the first day of use (today before 16:00, else tomorrow) to the day before `end`.\n  const windowDays = (w, end) => { const out = []; for (let k = 1 - w.usageToday; k <= end - 1; k++) out.push(addDays(date, k)); return out; };\n  const winOf = {};\n  if (ev) for (const s of suppliers) winOf[s.id] = orderWindow(s.orderDays, todayIdx, nowMin, s.cutoff, s.lead);\n  // Average daily demand for the \"high count\" check: Daily Usage, or in Events mode the average over the item's order window.\n  const dailyFor = i => {\n    if (!ev) return i.dailyUsage;\n    const w = winOf[i.supplierId];\n    if (!w || w.placeIn < 0) return i.dailyUsage;\n    const d = windowDays(w, w.nextArrivesIn);\n    return d.length ? EV.windowDemand(i, d, ev.gByDay).demand / d.length : i.dailyUsage;\n  };\n\n  // ספירות שמורות: של היום, ובמשמרת לילה (אחרי חצות) גם של אתמול. ספירה של היום גוברת.\n  const counted = {};\n  const recs = (countRecs || []).filter(c => c.fields.Qty !== undefined && (c.fields.Item || [])[0])\n    .filter(c => c.fields.Date === date || (nowMin < NIGHT_END_MIN && c.fields.Date === input.datePrev))\n    .sort((a, b) => String(a.fields.Date).localeCompare(String(b.fields.Date)));\n  for (const c of recs) counted[c.fields.Item[0]] = Number(c.fields.Qty);\n\n  // ההודעה הנוכחית: פריט שמופיע כמה פעמים באותה הודעה מסוכם (מקרר ומקרר קו). הודעה חדשה מחליפה ספירה קודמת.\n  const fresh = {};\n  const pieces = {};\n  const unknown = [];\n  const mismatched = [];\n  const converted = [];\n  for (const p of parsed) {\n    const item = items.find(i => i.keys.includes(norm(p.name)));\n    if (!item) { unknown.push(p.name); continue; }\n    let qty = p.qty;\n    if (p.unit && item.unit && p.unit !== item.unit) {\n      // נכתב באריזה של הפריט (2 ארגז) והפריט נספר בק\"ג/ליטר/יחידה: ממירים לפי Pack Size\n      if (p.unit === item.packUnit && item.packSizeSet && item.packUnit !== unitOf(item.unit)) {\n        qty = Math.round(p.qty * item.packSize * 10000) / 10000;\n        converted.push(item.name + ' ' + num(p.qty) + ' ' + p.unit + ' = ' + num(qty) + ' ' + item.unit);\n      } else { mismatched.push(item.name + ' (נכתב ב' + p.unit + ', נספר ב' + item.unit + ')'); continue; }\n    }\n    fresh[item.id] = Math.round(((fresh[item.id] || 0) + qty) * 10000) / 10000;\n    (pieces[item.id] = pieces[item.id] || []).push(qty);\n  }\n  const summed = [];\n  const high = [];\n  const counts = [];\n  for (const i of items) {\n    if (fresh[i.id] === undefined) continue;\n    counted[i.id] = fresh[i.id];\n    if (pieces[i.id].length > 1) summed.push(i.name + ' ' + pieces[i.id].map(num).join(' + ') + ' = ' + num(fresh[i.id]));\n    const du = dailyFor(i);\n    if (du > 0 && fresh[i.id] > du * HIGH_DAYS + i.safety) high.push(i.name + ' ' + num(fresh[i.id]) + ' ' + i.unit);\n    counts.push({ itemId: i.id, item: i.name, onHand: fresh[i.id], countKey: date + '|' + i.id, date, countedBy: input.countedBy, source: input.source });\n  }\n\n  const existingByKey = {};\n  const tokenByDate = {};\n  for (const o of orderRecs) {\n    existingByKey[o.fields['Order Key']] = o;\n    if (o.fields.Token && o.fields['Order Date']) tokenByDate[o.fields['Order Date']] = o.fields.Token;\n  }\n  // שורות שהמזמין שינה ידנית (אחרי אישור ופתיחה מחדש): ספירה חוזרת לא דורסת אותן\n  const editedFinal = {};\n  for (const l of (lineRecs || [])) {\n    const f = l.fields;\n    if (f.Source === 'Count' && f['Line Key'] && f['Final Packs'] !== undefined && Number(f['Final Packs']) !== Number(f['Suggested Packs'])) editedFinal[f['Line Key']] = Number(f['Final Packs']);\n  }\n  // סחורה בדרך: הזמנות שאושרו או נשלחו והאספקה שלהן עוד לא הגיעה. נוספת למלאי בחישוב, כדי לא להזמין פעמיים.\n  const night = nowMin < NIGHT_END_MIN;\n  const inboundOrders = {};\n  for (const o of orderRecs) {\n    const dd = o.fields['Delivery Date'];\n    if (['Approved', 'Sent'].includes(o.fields.Status) && dd && (dd > date || (night && dd === date))) inboundOrders[o.id] = dd;\n  }\n  const packSizeOf = {};\n  for (const i of items) packSizeOf[i.id] = i.packSize;\n  const inbound = {};\n  for (const l of (lineRecs || [])) {\n    const f = l.fields;\n    const orderId = (f.Order || [])[0], itemId = (f.Item || [])[0];\n    if (!inboundOrders[orderId] || !packSizeOf[itemId]) continue;\n    inbound[itemId] = (inbound[itemId] || 0) + (Number(f['Final Packs']) || 0) * packSizeOf[itemId];\n  }\n\n  const orders = [];\n  const locked = [];\n  const waiting = [];\n  const later = [];\n  const urgent = [];\n  const onTheWay = [];\n  for (const s of suppliers) {\n    const its = items.filter(i => i.supplierId === s.id).sort((a, b) => (a.storage + a.sort).localeCompare(b.storage + b.sort));\n    const w = orderWindow(s.orderDays, todayIdx, nowMin, s.cutoff, s.lead);\n    if (!its.length || !w || w.placeIn < 0) continue;\n    const countedItems = its.filter(i => counted[i.id] !== undefined);\n    const hasFresh = countedItems.some(i => fresh[i.id] !== undefined);\n    if (w.placeIn > DRAFT_AHEAD_DAYS) {\n      if (hasFresh) later.push(s.name + ' (יום ' + dayOf(addDays(date, w.placeIn)) + ')');\n    } else if (!countedItems.length) {\n      waiting.push(s.name);\n    }\n    // פריט שייגמר לפני האספקה הקרובה ביותר: שום טיוטה לא תציל אותו, צריך טלפון לספק\n    for (const i of countedItems.filter(x => fresh[x.id] !== undefined)) {\n      if (!ev) {\n        if (i.dailyUsage > 0 && counted[i.id] + (inbound[i.id] || 0) - i.dailyUsage * (w.arrivesIn - 1 + w.usageToday) < 0) urgent.push(i.name + ' (' + s.name + ', אספקה ב-' + ddmm(addDays(date, w.arrivesIn)) + ')');\n      } else {\n        const use = EV.windowDemand(i, windowDays(w, w.arrivesIn), ev.gByDay).demand;\n        if (use > 0 && counted[i.id] + (inbound[i.id] || 0) - use < 0) urgent.push(i.name + ' (' + s.name + ', אספקה ב-' + ddmm(addDays(date, w.arrivesIn)) + ')');\n      }\n    }\n    if (w.placeIn > DRAFT_AHEAD_DAYS || !hasFresh) continue;\n    const orderDate = addDays(date, w.placeIn);\n    const orderKey = s.id + '|' + orderDate;\n    const prev = existingByKey[orderKey];\n    if (prev && prev.fields.Status && prev.fields.Status !== 'Draft') { locked.push(s.name); continue; }\n    const deliveryDate = addDays(date, w.arrivesIn);\n    const coverDates = ev ? windowDays(w, w.nextArrivesIn) : null;\n    const allRows = countedItems.map(i => {\n      const wd = ev ? EV.windowDemand(i, coverDates, ev.gByDay) : null;\n      const r = ev ? packsFor(wd.demand, 1, i.safety, counted[i.id] + (inbound[i.id] || 0), i.packSize)\n        : packsFor(i.dailyUsage, w.coverDays, i.safety, counted[i.id] + (inbound[i.id] || 0), i.packSize);\n      const kept = prev ? editedFinal[prev.id + '|' + i.id] : undefined;\n      const row = {\n        itemId: i.id, item: i.name, unit: i.unit, packName: i.packName, packSize: i.packSize,\n        dailyUsage: i.dailyUsage, safetyStock: i.safety, onHand: counted[i.id], inbound: inbound[i.id] || 0, coverageDays: w.coverDays,\n        neededQty: r.need, packs: r.packs, finalPacks: kept === undefined ? r.packs : kept,\n        lineKeySuffix: '|' + i.id,\n      };\n      if (wd) Object.assign(row, { windowDemand: wd.demand, usagePerGuest: i.usagePerGuest, demandNote: wd.notes.join('; ') });\n      return row;\n    });\n    const rows = allRows.filter(r => fresh[r.itemId] !== undefined);\n    const notCounted = its.filter(i => counted[i.id] === undefined).map(i => i.name);\n    const toOrder = allRows.filter(r => r.finalPacks > 0);\n    for (const r of allRows) if (r.inbound > 0) onTheWay.push(r.item + ' ' + num(r.inbound) + ' ' + r.unit);\n    const message = 'שלום ' + s.name + ',\\nהזמנה לאספקה ביום ' + dayOf(deliveryDate) + ' ' + ddmm(deliveryDate) + ':\\n' +\n      (toOrder.length ? toOrder.map(r => '• ' + r.item + ' – ' + r.finalPacks + ' ' + r.packName).join('\\n') : '(אין פריטים להזמנה)') +\n      '\\n\\nתודה, ' + input.businessName;\n    if (!tokenByDate[orderDate]) tokenByDate[orderDate] = makeToken();\n    const order = {\n      supplierId: s.id, supplier: s.name, orderKey, orderName: s.name + ' – ' + ddmm(orderDate),\n      orderDate, deliveryDate, coverageDays: w.coverDays, cutoff: s.cutoff,\n      existingOrderId: prev ? prev.id : null, token: tokenByDate[orderDate],\n      rows, notCounted, notCountedText: notCounted.join('\\n'), message, linesToOrder: toOrder.length,\n    };\n    if (ev) {\n      const sm = EV.windowSummary(coverDates, ev.gByDay);\n      const assumed = [];\n      for (const d of coverDates) for (const e of ((ev.gByDay[d] || {}).events || [])) if (e.basis !== 'expected' && e.basis !== 'actual') assumed.push(e.title + ' (הונחו ' + e.guests + ')');\n      Object.assign(order, { eventsText: sm.text, eventsGuests: sm.total, eventsLines: sm.lines, assumed });\n    }\n    orders.push(order);\n  }\n\n  // Events mode: which shows each draft covers, and which ones were assumed (no expected guests yet)\n  let eventsLines = [];\n  if (ev && orders.length) {\n    const assumed = [...new Set([].concat(...orders.map(o => o.assumed)))];\n    eventsLines = orders.map(o => o.supplier + ': ' + o.eventsText);\n    if (assumed.length) eventsLines.push('לא הוזנה כמות צפויה: ' + assumed.join(', ') + (ev.link ? '. לעדכן כאן: ' + ev.link : ''));\n  }\n\n  const hasLines = parsed.length > 0;\n  const name = input.countedBy && input.countedBy !== 'צוות' ? ' ' + input.countedBy : '';\n  let reply;\n  if (!hasLines) {\n    reply = 'לא הצלחתי לקרוא כמויות. כתבו שורה לכל פריט עם מספר, למשל:\\nעגבניות 12\\nמלפפונים 4';\n  } else {\n    const parts = ['תודה' + name + '. נשמרו ' + counts.length + ' ספירות.'];\n    if (converted.length) parts.push('הומר: ' + converted.join(', '));\n    if (summed.length) parts.push('פריט שהופיע יותר מפעם אחת חובר: ' + summed.join(', '));\n    if (orders.length) parts.push('טיוטות הזמנה: ' + orders.map(o => o.supplier + ' (להזמין ביום ' + dayOf(o.orderDate) + (o.cutoff ? ' עד ' + o.cutoff : '') + ')').join(', ') + '. המזמין יקבל קישור לאישור.');\n    if (eventsLines.length) parts.push(eventsLines.join('\\n'));\n    if (later.length) parts.push('נשמר בלי טיוטה, ההזמנה הבאה רחוקה: ' + later.join(', '));\n    if (urgent.length) parts.push('עלול להיגמר לפני האספקה הקרובה: ' + urgent.join(', ') + '. כדאי לעדכן את המזמין.');\n    if (high.length) parts.push('כמות גבוהה מהרגיל, בדקו שלא נפלה טעות: ' + high.join(', '));\n    if (mismatched.length) parts.push('לא נשמר בגלל יחידה אחרת: ' + mismatched.join(', ') + '. שלחו שוב ביחידת הספירה.');\n    if (unknown.length) parts.push('לא זיהיתי: ' + unknown.join(', '));\n    if (bad.length) parts.push('שורות בלי כמות: ' + bad.join(', '));\n    if (waiting.length) parts.push('עוד לא נספרו: ' + waiting.join(', '));\n    if (locked.length) parts.push('כבר אושרו ולכן לא שונו: ' + locked.join(', '));\n    reply = parts.join('\\n');\n  }\n\n  let messageToOrderer = '';\n  if (!orders.length && urgent.length && hasLines) {\n    messageToOrderer = 'ספירה של ' + input.countedBy + ', בלי טיוטת הזמנה.\\nעלול להיגמר לפני האספקה הקרובה, כדאי לדבר עם הספק: ' + urgent.join(', ');\n  }\n  if (orders.length) {\n    const dates = [...new Set(orders.map(o => o.orderDate))].sort();\n    messageToOrderer = 'טיוטות הזמנה עודכנו (ספירה של ' + input.countedBy + '):\\n' +\n      orders.map(o => '• ' + o.supplier + ' · ' + o.linesToOrder + ' שורות · להזמין ביום ' + dayOf(o.orderDate) + (o.cutoff ? ' עד ' + o.cutoff : '') + (o.eventsText ? ' · ' + o.eventsText : '')).join('\\n') +\n      (ev && eventsLines.length > orders.length ? '\\n\\n' + eventsLines[eventsLines.length - 1] : '') +\n      (onTheWay.length ? '\\n\\nכבר בדרך ונלקח בחשבון: ' + onTheWay.join(', ') : '') +\n      (urgent.length ? '\\n\\nעלול להיגמר לפני האספקה, כדאי לדבר עם הספק: ' + urgent.join(', ') : '') +\n      '\\n\\n' + dates.map(d => 'הזמנות של יום ' + dayOf(d) + ' ' + ddmm(d) + ': ' + input.formBaseUrl + '?d=' + d + '&t=' + tokenByDate[d]).join('\\n') +\n      '\\nשום דבר לא נשלח לספק עד שתאשרו.';\n  }\n\n  return {\n    replyToCounter: reply, messageToOrderer,\n    status: !hasLines ? 'invalid' : (orders.length ? 'ok' : 'nothing'),\n    date, countedBy: input.countedBy, source: input.source,\n    countedTotal: counts.length, unknown, unparsed: bad, mismatched, converted, summed, high, locked, waiting, later, urgent, onTheWay,\n    counts, orders,\n  };\n}\n\nconst input = $('Normalize Input').first().json;\nconst supplierRecs = $('Get Active Suppliers').all().map(i => i.json).filter(r => r.id);\nconst itemRecs = $('Get Active Items').all().map(i => i.json).filter(r => r.id);\nconst orderRecs = $('Get Open Orders').all().map(i => i.json).filter(r => r.id);\nconst countRecs = $('Get Recent Counts').all().map(i => i.json).filter(r => r.id);\nconst lineRecs = $('Get Recent Lines').all().map(i => i.json).filter(r => r.id);\n// R5e: Events mode only when Settings.Demand Mode = Events. Daily (or empty) = ev null, same as before.\nconst settings = $('Get Settings').first().json.fields || {};\nlet ev = null;\nif (settings['Demand Mode'] === 'Events') {\n  const sel = v => (v && typeof v === 'object' && !Array.isArray(v)) ? v.name : (v || '');\n  const events = $('Get Events').all().map(i => i.json).filter(r => r && r.id && r.fields && r.fields.Date).map(r => ({\n    date: String(r.fields.Date).slice(0, 10), time: r.fields.Time || '', title: r.fields.Title || r.fields.Event || '',\n    siteStatus: sel(r.fields['Site Status']), expectedGuests: r.fields['Expected Guests'], actualGuests: r.fields['Actual Guests'],\n  }));\n  const gs = { venueCapacity: Number(settings['Venue Capacity']) || 0, prepLeadDays: Number(settings['Prep Lead Days']) || 0 };\n  if (Number(settings['Default Guests %']) > 0) gs.defaultGuestsPct = Number(settings['Default Guests %']);\n  const base = String(settings['n8n Base URL'] || '').trim().replace(/\\/+$/, '');\n  const link = base && settings['Guests Token'] ? base + '/webhook/YOUR_GUESTS_PAGE_WEBHOOK_ID/pilot-events/' + encodeURIComponent(input.restaurant || '') + '?t=' + settings['Guests Token'] : '';\n  ev = { gByDay: EV.guestsByDay(events, gs), link };\n}\nreturn [{ json: plan(input, supplierRecs, itemRecs, orderRecs, countRecs, lineRecs, ev) }];\n"
+      }
+    },
+    {
+      "id": "f363b570-6b7f-44d7-80cd-f9267ab93b72",
+      "name": "Has Drafts?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2600,
+        100
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.orders.length }}",
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              },
+              "rightValue": 0
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "71f9cf31-3d54-41e6-98d4-fb9c7cfcd5c9",
+      "name": "Split Orders",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1.1,
+      "position": [
+        2840,
+        0
+      ],
+      "parameters": {
+        "fieldToSplitOut": "orders",
+        "include": "noOtherFields",
+        "options": {}
+      }
+    },
+    {
+      "id": "fda21f75-5560-4fcf-8644-b056d845f6f3",
+      "name": "Save Order",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        3080,
+        0
+      ],
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "resource": "record",
+        "operation": "upsert",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Normalize Input').first().json.baseId || 'none' }}"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "Orders"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "matchingColumns": [
+            "Order Key"
+          ],
+          "value": {
+            "Order Key": "={{ $json.orderKey }}",
+            "Order": "={{ $json.orderName }}",
+            "Order Date": "={{ $json.orderDate }}",
+            "Delivery Date": "={{ $json.deliveryDate }}",
+            "Status": "Draft",
+            "Supplier": "={{ [$json.supplierId] }}",
+            "Not Counted": "={{ $json.notCountedText }}",
+            "Token": "={{ $json.token }}",
+            "Message": "={{ $json.message }}",
+            "Counted By": "={{ $('Plan Orders').first().json.countedBy }}"
+          },
+          "schema": [
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "Order Key",
+              "id": "Order Key",
+              "removed": false,
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "Order",
+              "id": "Order",
+              "removed": false,
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "Order Date",
+              "id": "Order Date",
+              "removed": false,
+              "required": false,
+              "type": "dateTime"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "Delivery Date",
+              "id": "Delivery Date",
+              "removed": false,
+              "required": false,
+              "type": "dateTime"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "Status",
+              "id": "Status",
+              "removed": false,
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "Supplier",
+              "id": "Supplier",
+              "removed": false,
+              "required": false,
+              "type": "array"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "Not Counted",
+              "id": "Not Counted",
+              "removed": false,
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "Token",
+              "id": "Token",
+              "removed": false,
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "Message",
+              "id": "Message",
+              "removed": false,
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "Counted By",
+              "id": "Counted By",
+              "removed": false,
+              "required": false,
+              "type": "string"
+            }
+          ]
+        },
+        "options": {
+          "typecast": true
+        }
+      },
+      "retryOnFail": true
+    },
+    {
+      "id": "4276216e-cc44-4ead-bbe7-27b56ef2bf4a",
+      "name": "Order Rows",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        3320,
+        0
+      ],
+      "parameters": {
+        "mode": "manual",
+        "includeOtherFields": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "r1",
+              "name": "rows",
+              "type": "array",
+              "value": "={{ $('Split Orders').item.json.rows.map(r => ({ ...r, orderId: $json.id, lineKey: $json.id + r.lineKeySuffix, countedBy: $('Plan Orders').first().json.countedBy, source: $('Plan Orders').first().json.source, date: $('Plan Orders').first().json.date })) }}"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "4e0b4c66-1580-403b-acc6-d19e56818d68",
+      "name": "Split Rows",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1.1,
+      "position": [
+        3560,
+        0
+      ],
+      "parameters": {
+        "fieldToSplitOut": "rows"
+      }
+    },
+    {
+      "id": "69c32ab9-a636-4cd9-a5f5-c88dcaacca8f",
+      "name": "Save Count",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        2140,
+        -140
+      ],
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "resource": "record",
+        "operation": "upsert",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Normalize Input').first().json.baseId || 'none' }}"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "Counts"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "matchingColumns": [
+            "Count Key"
+          ],
+          "value": {
+            "Count Key": "={{ $json.countKey }}",
+            "Count": "={{ $json.item }} – {{ DateTime.fromISO($json.date).toFormat('dd/MM') }}",
+            "Date": "={{ $json.date }}",
+            "Qty": "={{ $json.onHand }}",
+            "Counted By": "={{ $json.countedBy }}",
+            "Source": "={{ $json.source }}",
+            "Item": "={{ [$json.itemId] }}"
+          },
+          "schema": [
+            {
+              "id": "Count Key",
+              "displayName": "Count Key",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Count",
+              "displayName": "Count",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Date",
+              "displayName": "Date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "dateTime",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Qty",
+              "displayName": "Qty",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Counted By",
+              "displayName": "Counted By",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Source",
+              "displayName": "Source",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Item",
+              "displayName": "Item",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "array",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ]
+        },
+        "options": {
+          "typecast": true
+        }
+      },
+      "retryOnFail": true
+    },
+    {
+      "id": "4e76a57f-a6ac-4c7e-94cd-434727ad2b20",
+      "name": "Save Order Line",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        3800,
+        0
+      ],
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "resource": "record",
+        "operation": "upsert",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Normalize Input').first().json.baseId || 'none' }}"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ 'Order Lines' }}"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "matchingColumns": [
+            "Line Key"
+          ],
+          "value": {
+            "Line Key": "={{ $('Split Rows').item.json.lineKey }}",
+            "Line": "={{ $('Split Rows').item.json.item }}",
+            "Order": "={{ [$('Split Rows').item.json.orderId] }}",
+            "Item": "={{ [$('Split Rows').item.json.itemId] }}",
+            "On Hand": "={{ $('Split Rows').item.json.onHand }}",
+            "Coverage Days": "={{ $('Split Rows').item.json.coverageDays }}",
+            "Suggested Packs": "={{ $('Split Rows').item.json.packs }}",
+            "Final Packs": "={{ $('Split Rows').item.json.finalPacks }}",
+            "Source": "Count"
+          },
+          "schema": [
+            {
+              "id": "Line Key",
+              "displayName": "Line Key",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Line",
+              "displayName": "Line",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Order",
+              "displayName": "Order",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "array",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Item",
+              "displayName": "Item",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "array",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "On Hand",
+              "displayName": "On Hand",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Coverage Days",
+              "displayName": "Coverage Days",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Suggested Packs",
+              "displayName": "Suggested Packs",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Final Packs",
+              "displayName": "Final Packs",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Source",
+              "displayName": "Source",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ]
+        },
+        "options": {
+          "typecast": true
+        }
+      },
+      "retryOnFail": true
+    },
+    {
+      "id": "9783c4f4-8f73-4356-9fbd-c319842524ee",
+      "name": "Build Result",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        4040,
+        0
+      ],
+      "parameters": {
+        "mode": "manual",
+        "includeOtherFields": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "b1",
+              "name": "status",
+              "type": "string",
+              "value": "ok"
+            },
+            {
+              "id": "b2",
+              "name": "replyToCounter",
+              "type": "string",
+              "value": "={{ $('Plan Orders').first().json.replyToCounter }}"
+            },
+            {
+              "id": "b3",
+              "name": "drafts",
+              "type": "array",
+              "value": "={{ $('Save Order').all().map((o, i) => ({ supplier: $('Split Orders').all()[i].json.supplier, linesToOrder: $('Split Orders').all()[i].json.linesToOrder, orderId: o.json.id })) }}"
+            },
+            {
+              "id": "b4",
+              "name": "messageToOrderer",
+              "type": "string",
+              "value": "={{ $('Plan Orders').first().json.messageToOrderer }}"
+            },
+            {
+              "id": "b5",
+              "name": "plan",
+              "type": "object",
+              "value": "={{ $('Plan Orders').first().json }}"
+            }
+          ]
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "28ea33ed-5d85-440f-8023-6ccdac3e22d5",
+      "name": "Result Without Drafts",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        2840,
+        240
+      ],
+      "parameters": {
+        "mode": "manual",
+        "includeOtherFields": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "x1",
+              "name": "status",
+              "type": "string",
+              "value": "={{ $json.status }}"
+            },
+            {
+              "id": "x2",
+              "name": "replyToCounter",
+              "type": "string",
+              "value": "={{ $json.replyToCounter }}"
+            },
+            {
+              "id": "x3",
+              "name": "drafts",
+              "type": "array",
+              "value": "={{ [] }}"
+            },
+            {
+              "id": "x4",
+              "name": "messageToOrderer",
+              "type": "string",
+              "value": "={{ $json.messageToOrderer }}"
+            },
+            {
+              "id": "x5",
+              "name": "plan",
+              "type": "object",
+              "value": "={{ $json }}"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "2532c762-c8d6-4739-91bd-570cc6fc45f5",
+      "name": "Sticky Note 56e322b4",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        208,
+        -240
+      ],
+      "parameters": {
+        "content": "## R1b – Count to Draft Orders\nמקבל ספירה (טקסט חופשי, שורה לכל פריט) מ-From Intake (WhatsApp) או מ-Test Count (בדיקות בלבד).\nמזהה פריטים לפי שם או Aliases, של כל הספקים הפעילים. כל ספירה נשמרת ב-Counts, גם אם הספק לא מזמין היום.\nפריט שמופיע פעמיים באותה הודעה מחובר. יחידה שונה מיחידת הספירה: לא נשמר, והסופר מקבל הסבר.\nמתי מזמינים: היום אם שעת הסגירה (Cutoff) עוד לא עברה, אחרת ביום ההזמנה הבא של הספק. טיוטה נפתחת רק להזמנה של היום או של מחר.\nכמות מוצעת: צריכה יומית × ימי השירות עד האספקה שאחרי + מלאי ביטחון − נספר − סחורה שכבר בדרך, מעוגל למעלה לאריזה.\nהזמנה אחת לספק ליום הזמנה (upsert לפי Order Key). הזמנה שאושרה לא משתנה. כמות שהמזמין שינה ידנית לא נדרסת בספירה חוזרת.\nלא שולח כלום לספק. מחזיר טקסט תשובה לסופר והודעה למזמין עם קישורים לטופס.",
+        "color": 4,
+        "width": 1120,
+        "height": 300
+      }
+    },
+    {
+      "id": "012afd4b-5230-42ce-81a3-4a86a2d77494",
+      "name": "Get Recent Counts",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        1080,
+        260
+      ],
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Normalize Input').first().json.baseId || 'none' }}"
+        },
+        "filterByFormula": "=OR(DATETIME_FORMAT({Date}, 'YYYY-MM-DD') = '{{ $('Normalize Input').first().json.date }}', DATETIME_FORMAT({Date}, 'YYYY-MM-DD') = '{{ $('Normalize Input').first().json.datePrev }}')",
+        "operation": "search",
+        "options": {},
+        "resource": "record",
+        "returnAll": true,
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "Counts"
+        }
+      },
+      "retryOnFail": true,
+      "alwaysOutputData": true,
+      "executeOnce": true
+    },
+    {
+      "id": "4a7e701a-5604-434f-ace0-c45c954dfc90",
+      "name": "Get Recent Lines",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        1320,
+        260
+      ],
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Normalize Input').first().json.baseId || 'none' }}"
+        },
+        "filterByFormula": "IS_AFTER(CREATED_TIME(), DATEADD(NOW(), -8, 'days'))",
+        "operation": "search",
+        "options": {},
+        "resource": "record",
+        "returnAll": true,
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ 'Order Lines' }}"
+        }
+      },
+      "retryOnFail": true,
+      "alwaysOutputData": true,
+      "executeOnce": true
+    },
+    {
+      "id": "96889530-680a-4455-bbbc-50098d45d4f9",
+      "name": "Has Counts?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1680,
+        100
+      ],
+      "parameters": {
+        "conditions": {
+          "combinator": "and",
+          "conditions": [
+            {
+              "leftValue": "={{ $json.counts.length }}",
+              "operator": {
+                "operation": "gt",
+                "type": "number"
+              },
+              "rightValue": 0
+            }
+          ],
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          }
+        }
+      }
+    },
+    {
+      "id": "ae82f82f-a1b9-4809-be7e-11253eefcab2",
+      "name": "Split Counts",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1.1,
+      "position": [
+        1900,
+        -140
+      ],
+      "parameters": {
+        "fieldToSplitOut": "counts",
+        "include": "noOtherFields",
+        "options": {}
+      }
+    },
+    {
+      "id": "bc064f70-29e5-4891-bf2b-4d0a11c2709a",
+      "name": "Plan Again",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2380,
+        100
+      ],
+      "parameters": {
+        "jsCode": "// Counts are saved (or there were none). Hand the plan on to the drafts branch as one item.\nreturn [{ json: $('Plan Orders').first().json }];",
+        "language": "javaScript",
+        "mode": "runOnceForAllItems"
+      }
+    },
+    {
+      "id": "7a97a7e9-6693-4ced-918e-9493535fc53d",
+      "name": "Get Settings",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        120,
+        100
+      ],
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ String(($('From Intake').isExecuted ? $('From Intake') : $('Test Count')).first().json.baseId || 'none') }}"
+        },
+        "limit": 1,
+        "operation": "search",
+        "options": {},
+        "resource": "record",
+        "returnAll": false,
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "Settings"
+        }
+      },
+      "notes": "שורת ההגדרות של העסק (טבלת Settings).",
+      "retryOnFail": true,
+      "alwaysOutputData": true,
+      "executeOnce": true
+    },
+    {
+      "id": "c4f87f30-e67c-4f7e-92ae-0a69d81a2cf9",
+      "name": "Get Events",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        1320,
+        420
+      ],
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "resource": "record",
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Normalize Input').first().json.baseId || 'none' }}"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "Events"
+        },
+        "filterByFormula": "={{ $('Get Settings').first().json.fields?.['Demand Mode'] === 'Events' ? \"AND(IS_AFTER({Date}, DATEADD('\" + $('Normalize Input').first().json.date + \"', -3, 'days')), IS_BEFORE({Date}, DATEADD('\" + $('Normalize Input').first().json.date + \"', 35, 'days')))\" : 'FALSE()' }}",
+        "returnAll": true,
+        "options": {}
+      },
+      "notes": "R5e: הופעות רק כש-Demand Mode = Events. במצב Daily: FALSE(), ובסיס בלי טבלת Events ממשיך (onError).",
+      "onError": "continueRegularOutput",
+      "alwaysOutputData": true,
+      "executeOnce": true
+    }
+  ],
+  "connections": {
+    "Normalize Input": {
+      "main": [
+        [
+          {
+            "node": "Get Active Suppliers",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Active Items": {
+      "main": [
+        [
+          {
+            "node": "Get Open Orders",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has Drafts?": {
+      "main": [
+        [
+          {
+            "node": "Split Orders",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Result Without Drafts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split Orders": {
+      "main": [
+        [
+          {
+            "node": "Save Order",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save Order": {
+      "main": [
+        [
+          {
+            "node": "Order Rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Order Rows": {
+      "main": [
+        [
+          {
+            "node": "Split Rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save Order Line": {
+      "main": [
+        [
+          {
+            "node": "Build Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Active Suppliers": {
+      "main": [
+        [
+          {
+            "node": "Get Active Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Open Orders": {
+      "main": [
+        [
+          {
+            "node": "Get Recent Counts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Recent Counts": {
+      "main": [
+        [
+          {
+            "node": "Get Recent Lines",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Plan Orders": {
+      "main": [
+        [
+          {
+            "node": "Has Counts?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has Counts?": {
+      "main": [
+        [
+          {
+            "node": "Split Counts",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Plan Again",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split Counts": {
+      "main": [
+        [
+          {
+            "node": "Save Count",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save Count": {
+      "main": [
+        [
+          {
+            "node": "Plan Again",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Plan Again": {
+      "main": [
+        [
+          {
+            "node": "Has Drafts?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split Rows": {
+      "main": [
+        [
+          {
+            "node": "Save Order Line",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "From Intake": {
+      "main": [
+        [
+          {
+            "node": "Get Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Test Count": {
+      "main": [
+        [
+          {
+            "node": "Get Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Settings": {
+      "main": [
+        [
+          {
+            "node": "Normalize Input",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Recent Lines": {
+      "main": [
+        [
+          {
+            "node": "Get Events",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Events": {
+      "main": [
+        [
+          {
+            "node": "Plan Orders",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {}
+}

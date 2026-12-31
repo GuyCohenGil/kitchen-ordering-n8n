@@ -1,0 +1,2518 @@
+{
+  "name": "R2c - Supplier Document Review",
+  "nodes": [
+    {
+      "id": "818a2163-bb7c-45ac-b6de-2d479c1281d9",
+      "name": "Open Review Page",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "httpMethod": [
+          "GET",
+          "POST"
+        ],
+        "path": "pilot-invoice/:r",
+        "responseMode": "responseNode",
+        "options": {
+          "ignoreBots": true
+        },
+        "multipleMethods": true
+      }
+    },
+    {
+      "id": "b1dd3bd3-9850-4ee6-bb17-304030a1bdb7",
+      "name": "Read Link",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        220,
+        0
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "k1",
+              "name": "id",
+              "type": "string",
+              "value": "={{ /^rec[A-Za-z0-9]{14}$/.test(String($json.query?.id ?? '')) ? $json.query.id : '' }}"
+            },
+            {
+              "id": "k2",
+              "name": "t",
+              "type": "string",
+              "value": "={{ /^[a-z0-9]{20,40}$/.test(String($json.query?.t ?? '')) ? $json.query.t : '' }}"
+            },
+            {
+              "id": "kr",
+              "name": "r",
+              "type": "string",
+              "value": "={{ String($json.params?.r ?? '').toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 40) }}"
+            }
+          ]
+        },
+        "includeOtherFields": false,
+        "mode": "manual"
+      }
+    },
+    {
+      "id": "a2402718-0a7f-40f4-8e9b-16aff7518461",
+      "name": "Get Invoice",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        440,
+        0
+      ],
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "resource": "record",
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Find Restaurant').first().json.fields?.['Base ID'] || 'none' }}"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "Invoices"
+        },
+        "filterByFormula": "=AND({Token} != '', {Token} = '{{ $('Read Link').item.json.t }}', RECORD_ID() = '{{ $('Read Link').item.json.id || 'none' }}')",
+        "returnAll": true
+      },
+      "retryOnFail": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "f23214d4-d1ff-4eeb-b593-0315fb722bfa",
+      "name": "Get Lines",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        660,
+        0
+      ],
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "resource": "record",
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Find Restaurant').first().json.fields?.['Base ID'] || 'none' }}"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ 'Invoice Lines' }}"
+        },
+        "filterByFormula": "=LEFT({Line Key}, 17) = '{{ $('Read Link').first().json.id || 'none' }}'",
+        "returnAll": true
+      },
+      "executeOnce": true,
+      "retryOnFail": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "0ae13b4a-e55c-4e26-a09c-7062b97eb71c",
+      "name": "Get Suppliers",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        880,
+        0
+      ],
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "resource": "record",
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Find Restaurant').first().json.fields?.['Base ID'] || 'none' }}"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "Suppliers"
+        },
+        "filterByFormula": "TRUE()",
+        "returnAll": true
+      },
+      "executeOnce": true,
+      "retryOnFail": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "f2b1acf0-6073-4aeb-bc77-54eb064b1505",
+      "name": "Get Items",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        1100,
+        0
+      ],
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "resource": "record",
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Find Restaurant').first().json.fields?.['Base ID'] || 'none' }}"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "Items"
+        },
+        "filterByFormula": "TRUE()",
+        "returnAll": true
+      },
+      "executeOnce": true,
+      "retryOnFail": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "c47e386f-1d2c-4e7c-be7e-20b44d0592b0",
+      "name": "Get Reviewers",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        1320,
+        0
+      ],
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "resource": "record",
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Find Restaurant').first().json.fields?.['Base ID'] || 'none' }}"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "Staff"
+        },
+        "filterByFormula": "AND({Active}, OR({Role} = 'Admin', {Role} = 'Orderer'))",
+        "returnAll": true
+      },
+      "executeOnce": true,
+      "retryOnFail": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "ce2fe528-57c0-4415-a0c4-c6376adf63da",
+      "name": "Build Page Data",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1540,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const VAT_RATE = 0.18;\nconst CLEAN_TARGET = 10;        // consecutive approvals without reading corrections before suggesting Auto\nconst EDITABLE = ['Needs Review', 'Duplicate'];\nconst DOC_TYPES = ['Tax Invoice', 'Delivery Note', 'Receipt', 'Tax Invoice Receipt', 'Credit Note', 'Other'];\n\nfunction norm(s) {\n  return String(s || '').replace(/[֑-ׇ]/g, '').replace(/[\"'״׳.,:;\\-–_()/\\\\]/g, ' ').replace(/\\s+/g, ' ').trim().toLowerCase();\n}\nfunction digits(s) { return String(s == null ? '' : s).replace(/\\D/g, ''); }\nfunction num(v) {\n  if (v === null || v === undefined || v === '') return null;\n  const n = Number(String(v).replace(/[₪,\\s]/g, ''));\n  return isFinite(n) ? n : null;\n}\nfunction round2(n) { return Math.round(n * 100) / 100; }\nfunction same(a, b) {\n  const x = num(a); const y = num(b);\n  if (x === null || y === null) return x === y;\n  return Math.abs(x - y) < 0.005;\n}\nfunction validTaxId(d) {\n  if (!/^\\d{5,9}$/.test(d)) return false;\n  const s = d.padStart(9, '0');\n  let sum = 0;\n  for (let i = 0; i < 9; i++) { let n = Number(s[i]) * ((i % 2) + 1); if (n > 9) n -= 9; sum += n; }\n  return sum % 10 === 0;\n}\nfunction selName(v) { return v && typeof v === 'object' ? v.name : (v || ''); }\nfunction lineNoOf(r) { return Number(r.fields['Line No']) || 0; }\n\nfunction pageData(link, invRecs, lineRecs, supplierRecs, itemRecs, staffRecs) {\n  const inv = invRecs.find(r => r.id === link.id && r.fields && r.fields.Token && r.fields.Token === link.t);\n  if (!inv) return { ok: false };\n  const f = inv.fields;\n  const img = (f.Image || [])[0] || null;\n  const status = selName(f.Status);\n  const unitOf = {}; itemRecs.forEach(r => { unitOf[r.id] = selName(r.fields && r.fields['Count Unit']); });\n  return {\n    ok: true, id: inv.id, t: link.t, status, editable: EDITABLE.includes(status), vatRate: VAT_RATE,\n    inv: {\n      name: f.Invoice || '', docType: selName(f['Doc Type']) || 'Other', docNumber: f['Doc Number'] || '', docDate: f['Doc Date'] || '',\n      supplierId: (f.Supplier || [])[0] || '', supplierNameRead: f['Supplier Name Read'] || '', taxIdRead: f['Supplier Tax ID Read'] || '',\n      subtotal: f.Subtotal ?? null, vat: f.VAT ?? null, total: f.Total ?? null,\n      issues: String(f.Issues || '').split('\\n').filter(Boolean), sentBy: f['Sent By'] || '', receivedAt: f['Received At'] || '',\n      reviewedBy: f['Reviewed By'] || '', reviewedAt: f['Reviewed At'] || '', exportedAt: f['Exported At'] || '',\n      orderName: [].concat(f['Order Name'] || [])[0] || '',\n      imageUrl: img ? img.url : '', imageIsPdf: img ? /pdf/i.test(img.type || '') : false,\n      // R2d: delivery-note match (invoice) and credit (credit note)\n      deliveryNoteNumbersRead: f['Delivery Note Numbers Read'] || '', coversCount: (f['Covers Delivery Notes'] || []).length,\n      matchStatus: selName(f['Match Status']), matchIssues: String(f['Match Issues'] || '').split('\\n').filter(Boolean),\n      creditPeriodRead: f['Credit Period Read'] || '', creditedCount: (f['Credited Requests'] || []).length,\n    },\n    lines: lineRecs.filter(r => (r.fields.Invoice || []).includes(inv.id)).sort((a, b) => lineNoOf(a) - lineNoOf(b)).map(r => ({\n      id: r.id, lineNo: lineNoOf(r), itemId: (r.fields.Item || [])[0] || '', description: r.fields['Description Read'] || '',\n      itemCode: r.fields['Item Code Read'] || '', qty: r.fields.Qty ?? null, unit: r.fields.Unit || '',\n      unitPrice: r.fields['Unit Price'] ?? null, discountPct: r.fields['Discount %'] ?? null, lineTotal: r.fields['Line Total'] ?? null,\n      lastUnitPrice: r.fields['Last Unit Price'] ?? null, countUnit: unitOf[(r.fields.Item || [])[0]] || '', issues: (r.fields.Issue || []).map(selName),\n      ordered: r.fields.Ordered || '', receivedQty: r.fields['Received Qty'] ?? null, doorNote: r.fields['Door Note'] || '',\n    })),\n    suppliers: supplierRecs.filter(r => r.fields && r.fields.Supplier).map(r => ({ id: r.id, name: r.fields.Supplier })),\n    items: itemRecs.filter(r => r.fields && r.fields.Item).map(r => ({ id: r.id, name: r.fields.Item, supplierId: (r.fields.Supplier || [])[0] || '' })),\n    reviewers: staffRecs.filter(r => r.fields && r.fields.Name).map(r => r.fields.Name),\n  };\n}\n\nconst link = $('Read Link').first().json;\nconst all = n => $(n).all().map(i => i.json).filter(r => r && r.id);\nconst data = pageData(link, all('Get Invoice'), all('Get Lines'), all('Get Suppliers'), all('Get Items'), all('Get Reviewers'));\nreturn [{ json: { ok: data.ok, dataJson: JSON.stringify(data).replace(/</g, '\\\\u003c') } }];\n"
+      }
+    },
+    {
+      "id": "c71dc9b6-4893-46cc-834a-7d578ef9da77",
+      "name": "Review Page HTML",
+      "type": "n8n-nodes-base.html",
+      "typeVersion": 1.2,
+      "position": [
+        1760,
+        0
+      ],
+      "parameters": {
+        "operation": "generateHtmlTemplate",
+        "html": "=<!doctype html>\n<html lang=\"he\" dir=\"rtl\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1, viewport-fit=cover\">\n<meta name=\"robots\" content=\"noindex, nofollow\">\n<meta name=\"referrer\" content=\"no-referrer\">\n<title>בדיקת מסמך ספק</title>\n<link rel=\"preconnect\" href=\"https://fonts.googleapis.com\">\n<link rel=\"stylesheet\" href=\"https://fonts.googleapis.com/css2?family=Heebo:wght@700;800&family=Assistant:wght@400;600;700&display=swap\">\n<style>[hidden]{display:none!important}\n:root{--navy:#0B2153;--teal:#04858D;--teal-dark:#037A82;--coral:#F26B4F;--bg:#F7F5F2;--surface:#FFFFFF;--line:#E3E1DC;--ink:#0B2153;--muted:#5A6478;--chip:#E8F3F3;--warn-bg:#FDF0EC;--warn-ink:#9A3A24;--ok-bg:#E6F4EF;--ok-ink:#1E6B4F;--display:\"Heebo\",\"Arial\",sans-serif;--body:\"Assistant\",\"Arial\",sans-serif}\n@media (prefers-color-scheme:dark){:root:not([data-theme=\"light\"]){--bg:#0A1327;--surface:#111D38;--line:#23304F;--ink:#EEF1F7;--muted:#A3ADC2;--chip:#0F2E3A;--warn-bg:#3A1F19;--warn-ink:#F6B7A6;--ok-bg:#12352B;--ok-ink:#9FE0C5;--teal-dark:#2BB3BB;color-scheme:dark}}\n:root[data-theme=\"dark\"]{--bg:#0A1327;--surface:#111D38;--line:#23304F;--ink:#EEF1F7;--muted:#A3ADC2;--chip:#0F2E3A;--warn-bg:#3A1F19;--warn-ink:#F6B7A6;--ok-bg:#12352B;--ok-ink:#9FE0C5;--teal-dark:#2BB3BB;color-scheme:dark}\n*{box-sizing:border-box}\nbody{margin:0;background:var(--bg);color:var(--ink);font-family:var(--body);font-size:17px;line-height:1.5}\n.wrap{max-width:560px;margin:0 auto;padding:12px max(16px,env(safe-area-inset-left,0px)) 130px}\nh1,h2{font-family:var(--display);margin:0;text-wrap:balance}\nh1{font-size:22px;font-weight:800} h2{font-size:18px;font-weight:700;margin:18px 0 8px}\nbutton,input,select,textarea{font:inherit;color:inherit}\n:is(button,a,select,input,textarea):focus-visible{outline:3px solid var(--coral);outline-offset:2px}\n.num{font-variant-numeric:tabular-nums}\n.top{display:grid;gap:6px;padding-block:6px 10px}\n.meta{color:var(--muted);font-size:14px;display:flex;flex-wrap:wrap;gap:4px 12px}\n.status{display:inline-block;width:fit-content;font-size:14px;font-weight:700;padding:2px 10px;border-radius:999px;background:var(--warn-bg);color:var(--warn-ink)}\n.status.done{background:var(--ok-bg);color:var(--ok-ink)}\n.notice{background:var(--warn-bg);color:var(--warn-ink);border-radius:12px;padding:10px 14px;font-size:15px;margin-block:10px}\n.notice ul{margin:4px 0 0;padding-inline-start:20px}\n.ok{background:var(--ok-bg);color:var(--ok-ink)}\n.shot{display:block;background:var(--surface);border:1px solid var(--line);border-radius:12px;overflow:hidden}\n.shot img{display:block;width:100%;height:auto;max-height:70vh;object-fit:contain;background:#fff}\n.shot span{display:block;padding:8px 12px;font-size:14px;color:var(--teal-dark);font-weight:600}\n.card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px 14px;display:grid;gap:10px}\n.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}\nlabel{display:grid;gap:4px;font-size:14px;color:var(--muted);font-weight:600}\ninput,select,textarea{width:100%;min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:8px 10px;font-size:17px;color:var(--ink)}\ninput.bad{border-color:var(--coral);background:var(--warn-bg)}\n.line{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px 14px;display:grid;gap:8px;margin-bottom:10px}\n.line.removed{opacity:.5}\n.line-head{display:flex;justify-content:space-between;align-items:baseline;gap:8px}\n.line-head b{font-size:16px}\n.line-head small{color:var(--muted);font-size:13px}\n.tags{display:flex;flex-wrap:wrap;gap:6px}\n.ordered{display:block;font-size:14px;color:var(--muted);margin-top:4px}\n.ordered.off{color:var(--warn-ink);font-weight:700}\n.cost{display:block;font-size:14px;color:var(--warn-ink);font-weight:700}\n.order-ref{font-size:14px;color:var(--muted);margin:0 0 8px}\n.tag{font-size:13px;font-weight:700;padding:1px 8px;border-radius:999px;background:var(--warn-bg);color:var(--warn-ink)}\n.check{display:flex;gap:8px;align-items:center;font-weight:400;color:var(--ink);font-size:15px}\n.check input{width:22px;min-height:22px;height:22px}\n.link{border:0;background:none;color:var(--teal-dark);font-weight:600;padding:0;min-height:36px;cursor:pointer;text-decoration:underline;text-underline-offset:3px}\n.sums{font-size:15px;display:grid;gap:4px}\n.sums div{display:flex;justify-content:space-between;gap:8px}\n.sums .x{color:var(--warn-ink);font-weight:700} .sums .v{color:var(--ok-ink)}\n.bar{position:fixed;inset-inline:0;bottom:0;background:var(--surface);border-top:1px solid var(--line);padding:10px max(16px,env(safe-area-inset-left,0px)) calc(10px + env(safe-area-inset-bottom,0px))}\n.bar .in{max-width:560px;margin:0 auto;display:grid;gap:8px}\n.btns{display:grid;grid-template-columns:2fr 1fr;gap:8px}\n.btn{min-height:52px;border-radius:12px;border:1px solid var(--line);background:var(--surface);font-weight:700;font-size:18px;cursor:pointer}\n.btn.primary{background:var(--teal-dark);border-color:var(--teal-dark);color:#fff}\n.btn.danger{background:var(--warn-ink);border-color:var(--warn-ink);color:var(--surface)}\n.btn:disabled{opacity:.55;cursor:default}\n#msg{font-size:15px;min-height:1em}\n</style>\n</head>\n<body>\n<main class=\"wrap\" id=\"app\"></main>\n<div class=\"bar\" id=\"bar\" hidden><div class=\"in\">\n  <label>מי מאשר<select id=\"reviewer\"></select></label>\n  <div id=\"rejectBox\" hidden><label>סיבת הדחייה<textarea id=\"reason\" rows=\"2\" maxlength=\"300\"></textarea></label></div>\n  <div class=\"btns\"><button class=\"btn primary\" id=\"approve\" type=\"button\">אישור</button><button class=\"btn\" id=\"reject\" type=\"button\">דחייה</button><button class=\"btn\" id=\"cancelReject\" type=\"button\" hidden>ביטול דחייה</button></div>\n  <div id=\"msg\" role=\"status\" aria-live=\"polite\"></div>\n</div></div>\n<script>\nconst DATA = {{ $json.dataJson }};\nconst TYPES = [['Tax Invoice','חשבונית מס'],['Delivery Note','תעודת משלוח'],['Receipt','קבלה'],['Tax Invoice Receipt','חשבונית מס/קבלה'],['Credit Note','תעודת זיכוי'],['Other','אחר']];\nconst STATUS_HE = {'Needs Review':'ממתין לבדיקה','Duplicate':'נראה כפול','Approved':'אושר','Auto Approved':'אושר אוטומטית','Rejected':'נדחה','Exported':'יוצא'};\nconst ISSUE_HE = {'Unknown item':'פריט לא מזוהה','Line sum mismatch':'חשבון השורה לא מסתדר','Price suspect':'מחיר חשוד','Price up':'מחיר עלה','Price down':'מחיר ירד','Low confidence':'ערך חסר','Qty vs order':'כמות שונה מההזמנה','Shortage':'חוסר בקבלה','Billed > received':'חויב יותר ממה שהתקבל','Billed not received':'חויב ולא התקבל'};\nconst MATCH_HE = {'Not Billed':'עוד לא חויבה','Billed':'חויבה','Billed Twice':'חויבה פעמיים','Matched':'מתאימה לתעודות','Partial':'יש הפרשים מהתעודות','Missing Notes':'חסרות תעודות במערכת','No Notes':'ספק בלי תעודות, הושוותה להזמנה','Credit Applied':'הזיכוי הותאם','Credit Unmatched':'הזיכוי לא הותאם'};\nconst app = document.getElementById('app');\nconst esc = s => String(s == null ? '' : s).replace(/[&<>\"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',\"'\":'&#39;'}[c]));\nconst n = v => { if (v === '' || v == null) return null; const x = Number(String(v).replace(/[₪,\\s]/g, '')); return isFinite(x) ? x : null; };\nconst money = v => v == null ? '–' : '₪' + v.toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2});\nconst plain = v => String(Math.round(v * 100) / 100);\nconst fmtDate = s => s ? String(s).slice(8, 10) + '/' + String(s).slice(5, 7) + '/' + String(s).slice(0, 4) : '';\n\nif (!DATA.ok) {\n  app.innerHTML = '<div class=\"top\"><h1>הקישור לא תקין</h1><p>ייתכן שהמסמך נמחק או שהקישור שונה. פתחו את הקישור מההתראה האחרונה.</p></div>';\n} else {\n  const inv = DATA.inv;\n  const state = { lines: DATA.lines.map(l => Object.assign({ remove: false, alias: false, origItem: l.itemId }, l)), added: 0 };\n  const supOptions = sel => '<option value=\"\">— בחרו ספק —</option>' + DATA.suppliers.map(s => '<option value=\"' + esc(s.id) + '\"' + (s.id === sel ? ' selected' : '') + '>' + esc(s.name) + '</option>').join('');\n  const itemOptions = (supId, sel) => '<option value=\"\">— לא מקושר —</option>' + DATA.items.filter(i => !supId || i.supplierId === supId).map(i => '<option value=\"' + esc(i.id) + '\"' + (i.id === sel ? ' selected' : '') + '>' + esc(i.name) + '</option>').join('');\n  const ro = !DATA.editable;\n  const dis = ro ? ' disabled' : '';\n\n  // R2d: on a delivery note the reviewer can fix what actually arrived (empty = as printed). Not a reading correction.\n  const isNote = () => (document.getElementById('docType') ? document.getElementById('docType').value : inv.docType) === 'Delivery Note';\n  function lineHtml(l, idx) {\n    const tags = (l.issues || []).map(i => '<span class=\"tag\">' + esc(ISSUE_HE[i] || i) + '</span>').join('');\n    const isNew = !l.id;\n    return '<div class=\"line' + (l.remove ? ' removed' : '') + '\" data-i=\"' + idx + '\">' +\n      '<div class=\"line-head\"><b>' + (isNew ? 'שורה חדשה' : l.lineNo + '. ' + esc(l.description || '?')) + '</b>' + (l.itemCode ? '<small>קוד ' + esc(l.itemCode) + '</small>' : '') + '</div>' +\n      (tags ? '<div class=\"tags\">' + tags + '</div>' : '') +\n      (isNew ? '<label>תיאור<input data-f=\"description\" value=\"' + esc(l.description) + '\"' + dis + '></label>' : '') +\n      '<label>פריט במערכת<select data-f=\"itemId\"' + dis + '>' + itemOptions(document.getElementById('supplier') ? document.getElementById('supplier').value : inv.supplierId, l.itemId) + '</select></label>' +\n      (!isNew && l.description ? '<label class=\"check\" data-alias' + (l.itemId && l.itemId !== l.origItem ? '' : ' hidden') + '><input type=\"checkbox\" data-f=\"alias\"' + (l.alias ? ' checked' : '') + dis + '>לזכור את \"' + esc(l.description) + '\" כשם של הפריט</label>' : '') +\n      '<div class=\"grid\"><label>כמות<input class=\"num\" inputmode=\"decimal\" data-f=\"qty\" value=\"' + esc(l.qty ?? '') + '\"' + dis + '></label>' +\n      '<label>יחידה<input data-f=\"unit\" value=\"' + esc(l.unit) + '\"' + dis + '></label>' +\n      '<label>מחיר ליחידה<input class=\"num\" inputmode=\"decimal\" data-f=\"unitPrice\" value=\"' + esc(l.unitPrice ?? '') + '\"' + dis + '></label>' +\n      '<label>סה\"כ שורה<input class=\"num\" inputmode=\"decimal\" data-f=\"lineTotal\" value=\"' + esc(l.lineTotal ?? '') + '\"' + dis + '></label></div>' +\n      (isNote() ? '<label>התקבל בפועל (ריק = כמו בתעודה)<input class=\"num\" inputmode=\"decimal\" data-f=\"receivedQty\" value=\"' + esc(l.receivedQty ?? '') + '\"' + dis + '></label>' : '') +\n      (l.doorNote ? '<small class=\"ordered off\">נכתב בדלת: ' + esc(l.doorNote) + '</small>' : '') +\n      (l.ordered ? '<small class=\"ordered' + ((l.issues || []).includes('Qty vs order') ? ' off' : '') + '\">הוזמן: ' + esc(l.ordered) + '</small>' : '') +\n      (l.lastUnitPrice != null && (l.issues || []).includes('Price suspect') ? '<small class=\"cost\">עלות נוכחית ' + plain(l.lastUnitPrice) + ' ₪ ל' + esc(l.countUnit || 'יחידה') + '</small>'\n        : l.lastUnitPrice != null && (l.issues || []).some(i => i === 'Price up' || i === 'Price down') ? '<small class=\"meta\">מחיר קודם: ' + money(l.lastUnitPrice) + '</small>' : '') +\n      (l.discountPct ? '<small class=\"meta\">הנחה ' + Math.round(l.discountPct * 100) + '%</small>' : '') +\n      (ro ? '' : '<button class=\"link\" type=\"button\" data-remove>' + (l.remove ? 'ביטול מחיקה' : 'מחיקת השורה') + '</button>') +\n      '</div>';\n  }\n\n  app.innerHTML =\n    '<div class=\"top\"><h1>' + esc(inv.name) + '</h1>' +\n    '<span class=\"status' + (ro ? ' done' : '') + '\">' + esc(STATUS_HE[DATA.status] || DATA.status) + '</span>' +\n    '<div class=\"meta\"><span>נשלח ע\"י ' + esc(inv.sentBy || '–') + '</span>' + (inv.reviewedBy ? '<span>נבדק ע\"י ' + esc(inv.reviewedBy) + '</span>' : '') + (inv.exportedAt ? '<span>יוצא ' + fmtDate(inv.exportedAt) + '</span>' : '') + '</div></div>' +\n    (inv.orderName ? '<div class=\"order-ref\">הושווה להזמנה: <b>' + esc(inv.orderName) + '</b></div>' : '') +\n    (inv.deliveryNoteNumbersRead || inv.coversCount || inv.matchIssues.length || (inv.matchStatus && inv.docType !== 'Credit Note')\n      ? '<div class=\"order-ref\">' + (inv.deliveryNoteNumbersRead ? 'תעודות משלוח בחשבונית: <b>' + esc(inv.deliveryNoteNumbersRead) + '</b><br>' : '') +\n        (inv.coversCount ? 'מכסה ' + inv.coversCount + ' תעודות משלוח במערכת<br>' : '') +\n        (inv.matchStatus ? 'התאמה: <b>' + esc(MATCH_HE[inv.matchStatus] || inv.matchStatus) + '</b>' : '') +\n        (inv.matchIssues.length ? '<ul>' + inv.matchIssues.map(i => '<li>' + esc(i) + '</li>').join('') + '</ul>' : '') + '</div>' : '') +\n    (inv.docType === 'Credit Note' ? '<div class=\"order-ref\">תקופת הזיכוי: <b>' + esc(inv.creditPeriodRead || 'לא מודפסת (62 יום אחורה)') + '</b><br>' +\n      (inv.creditedCount ? 'זיכתה ' + inv.creditedCount + ' בקשות זיכוי' : 'עוד לא הותאמה לבקשות זיכוי') + (inv.matchStatus ? ' (' + esc(MATCH_HE[inv.matchStatus] || inv.matchStatus) + ')' : '') + '</div>' : '') +\n    (inv.issues.length ? '<div class=\"notice\"><b>מה המערכת מצאה</b><ul>' + inv.issues.map(i => '<li>' + esc(i) + '</li>').join('') + '</ul></div>' : '') +\n    (inv.imageUrl ? (inv.imageIsPdf ? '<a class=\"shot\" href=\"' + esc(inv.imageUrl) + '\" target=\"_blank\" rel=\"noopener\"><span>פתיחת ה-PDF</span></a>'\n      : '<a class=\"shot\" href=\"' + esc(inv.imageUrl) + '\" target=\"_blank\" rel=\"noopener\"><img src=\"' + esc(inv.imageUrl) + '\" alt=\"צילום המסמך\"><span>הגדלה</span></a>') : '<div class=\"notice\">אין צילום שמור.</div>') +\n    '<h2>פרטי המסמך</h2><div class=\"card\">' +\n    '<label>ספק' + (inv.supplierNameRead ? ' (נקרא: ' + esc(inv.supplierNameRead) + (inv.taxIdRead ? ', ' + esc(inv.taxIdRead) : '') + ')' : '') + '<select id=\"supplier\"' + dis + '>' + supOptions(inv.supplierId) + '</select></label>' +\n    '<div class=\"grid\"><label>סוג<select id=\"docType\"' + dis + '>' + TYPES.map(t => '<option value=\"' + t[0] + '\"' + (t[0] === inv.docType ? ' selected' : '') + '>' + t[1] + '</option>').join('') + '</select></label>' +\n    '<label>מספר<input id=\"docNumber\" value=\"' + esc(inv.docNumber) + '\"' + dis + '></label></div>' +\n    '<label>תאריך<input type=\"date\" id=\"docDate\" value=\"' + esc(inv.docDate) + '\"' + dis + '></label></div>' +\n    '<h2>שורות</h2><div id=\"lines\"></div>' + (ro ? '' : '<button class=\"link\" type=\"button\" id=\"addLine\">+ הוספת שורה שלא נקראה</button>') +\n    '<h2>סכומים</h2><div class=\"card\"><div class=\"grid\">' +\n    '<label>לפני מע\"מ<input class=\"num\" inputmode=\"decimal\" id=\"subtotal\" value=\"' + esc(inv.subtotal ?? '') + '\"' + dis + '></label>' +\n    '<label>מע\"מ<input class=\"num\" inputmode=\"decimal\" id=\"vat\" value=\"' + esc(inv.vat ?? '') + '\"' + dis + '></label></div>' +\n    '<label>סה\"כ לתשלום<input class=\"num\" inputmode=\"decimal\" id=\"total\" value=\"' + esc(inv.total ?? '') + '\"' + dis + '></label>' +\n    '<div class=\"sums\" id=\"sums\"></div></div>';\n\n  const linesEl = document.getElementById('lines');\n  const renderLines = () => { linesEl.innerHTML = state.lines.map(lineHtml).join(''); recalc(); };\n  const val = id => document.getElementById(id).value;\n\n  function recalc() {\n    let sum = 0, all = true;\n    linesEl.querySelectorAll('.line').forEach(el => {\n      const l = state.lines[Number(el.dataset.i)];\n      const q = n(l.qty), p = n(l.unitPrice), t = n(l.lineTotal);\n      const bad = !l.remove && q != null && p != null && t != null && Math.abs(q * p * (1 - (l.discountPct || 0)) - t) > Math.max(0.1, Math.abs(t) * 0.005);\n      el.querySelector('[data-f=\"lineTotal\"]').classList.toggle('bad', bad);\n      if (!l.remove) { if (t == null) all = false; else sum += t; }\n    });\n    const sub = n(val('subtotal')), vat = n(val('vat')), tot = n(val('total'));\n    const rows = [];\n    if (state.lines.some(l => !l.remove && n(l.lineTotal) != null)) rows.push(['סכום השורות', money(Math.round(sum * 100) / 100), all && sub != null ? Math.abs(sum - sub) <= Math.max(1, sub * 0.002) : null]);\n    if (sub != null && vat != null) rows.push(['מע\"מ ' + Math.round(DATA.vatRate * 100) + '% מהסכום', money(Math.round(sub * DATA.vatRate * 100) / 100), Math.abs(sub * DATA.vatRate - vat) <= Math.max(0.5, vat * 0.005)]);\n    if (sub != null && vat != null && tot != null) rows.push(['לפני מע\"מ + מע\"מ', money(Math.round((sub + vat) * 100) / 100), Math.abs(sub + vat - tot) <= 0.5]);\n    document.getElementById('sums').innerHTML = rows.map(r => '<div><span>' + r[0] + '</span><span class=\"num ' + (r[2] === false ? 'x' : r[2] ? 'v' : '') + '\">' + r[1] + (r[2] === false ? ' ✗' : r[2] ? ' ✓' : '') + '</span></div>').join('');\n  }\n\n  renderLines();\n  if (!ro) {\n    linesEl.addEventListener('input', e => {\n      const box = e.target.closest('.line'); if (!box) return;\n      const l = state.lines[Number(box.dataset.i)]; const f = e.target.dataset.f; if (!f) return;\n      l[f] = e.target.type === 'checkbox' ? e.target.checked : e.target.value;\n      if (f === 'itemId') { const a = box.querySelector('[data-alias]'); if (a) a.hidden = !(l.itemId && l.itemId !== l.origItem); }\n      recalc();\n    });\n    linesEl.addEventListener('click', e => {\n      if (!e.target.matches('[data-remove]')) return;\n      const l = state.lines[Number(e.target.closest('.line').dataset.i)];\n      if (!l.id) state.lines.splice(state.lines.indexOf(l), 1); else l.remove = !l.remove;\n      renderLines();\n    });\n    document.getElementById('addLine').addEventListener('click', () => { state.lines.push({ id: '', description: '', itemId: '', qty: '', unit: '', unitPrice: '', lineTotal: '', issues: [], remove: false }); renderLines(); });\n    document.getElementById('supplier').addEventListener('change', renderLines);\n    document.getElementById('docType').addEventListener('change', renderLines);\n    ['subtotal', 'vat', 'total'].forEach(id => document.getElementById(id).addEventListener('input', recalc));\n\n    const bar = document.getElementById('bar'); bar.hidden = false;\n    const rv = document.getElementById('reviewer');\n    let saved = ''; try { saved = localStorage.getItem('pilot_reviewer') || ''; } catch (e) {}\n    rv.innerHTML = '<option value=\"\">— בחרו —</option>' + DATA.reviewers.map(r => '<option' + (r === saved ? ' selected' : '') + '>' + esc(r) + '</option>').join('');\n    const msg = document.getElementById('msg');\n    const approveBtn = document.getElementById('approve'), rejectBtn = document.getElementById('reject'), cancelBtn = document.getElementById('cancelReject');\n    const rejectBox = document.getElementById('rejectBox'), reasonEl = document.getElementById('reason');\n\n    // While the reason box is open, approve is hidden: the only choices are reject or cancel, so a reason can never go out with an approval.\n    function rejectMode(on) {\n      rejectBox.hidden = !on; approveBtn.hidden = on; cancelBtn.hidden = !on;\n      rejectBtn.textContent = on ? 'דחיית המסמך' : 'דחייה'; rejectBtn.classList.toggle('danger', on);\n      msg.textContent = on ? 'כתבו סיבה ולחצו על דחיית המסמך.' : '';\n      if (on) reasonEl.focus();\n    }\n\n    async function send(action) {\n      msg.className = ''; msg.textContent = '';\n      if (!rv.value) { msg.textContent = 'בחרו מי מאשר.'; rv.focus(); return; }\n      const reason = action === 'reject' ? reasonEl.value.trim() : '';\n      if (action === 'reject' && !reason) { msg.textContent = 'כתבו סיבה לדחייה.'; reasonEl.focus(); return; }\n      try { localStorage.setItem('pilot_reviewer', rv.value); } catch (e) {}\n      approveBtn.disabled = rejectBtn.disabled = cancelBtn.disabled = true; msg.textContent = 'שומר…';\n      const body = { id: DATA.id, t: DATA.t, action, reviewer: rv.value, reason,\n        header: { supplierId: val('supplier'), docType: val('docType'), docNumber: val('docNumber'), docDate: val('docDate'), subtotal: val('subtotal'), vat: val('vat'), total: val('total') },\n        lines: state.lines.map(l => ({ id: l.id || '', itemId: l.itemId || '', description: l.description || '', qty: l.qty, receivedQty: l.receivedQty ?? '', unit: l.unit, unitPrice: l.unitPrice, lineTotal: l.lineTotal, alias: !!l.alias, remove: !!l.remove })) };\n      try {\n        const r = await fetch(location.pathname, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });\n        const j = await r.json().catch(() => ({ ok: false, error: 'תשובה לא צפויה מהשרת (' + r.status + ').' }));\n        if (!j.ok) throw new Error(j.error || 'שגיאה');\n        msg.textContent = j.message || 'נשמר.';\n        bar.querySelector('.btns').hidden = true; rv.disabled = true; reasonEl.disabled = true;\n        app.querySelectorAll('input,select,textarea,button').forEach(x => { x.disabled = true; });\n        app.querySelector('.status').textContent = STATUS_HE[j.status] || j.status; app.querySelector('.status').classList.add('done');\n      } catch (err) {\n        msg.textContent = err.message; approveBtn.disabled = rejectBtn.disabled = cancelBtn.disabled = false;\n      }\n    }\n    approveBtn.addEventListener('click', () => { if (rejectBox.hidden) send('approve'); });\n    rejectBtn.addEventListener('click', () => { if (rejectBox.hidden) rejectMode(true); else send('reject'); });\n    cancelBtn.addEventListener('click', () => rejectMode(false));\n  }\n}\n</script>\n</body>\n</html>\n"
+      }
+    },
+    {
+      "id": "34630a4a-aa1b-4cdb-84d4-5a118c964446",
+      "name": "Send Page",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        1980,
+        0
+      ],
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "={{ $json.html }}",
+        "options": {
+          "responseCode": "={{ $('Build Page Data').first().json.ok ? 200 : 404 }}",
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Content-Type",
+                "value": "text/html; charset=utf-8"
+              },
+              {
+                "name": "Cache-Control",
+                "value": "no-store"
+              },
+              {
+                "name": "X-Robots-Tag",
+                "value": "noindex, nofollow"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "40c96e75-dee6-41d2-9ce1-2b688b8dfa49",
+      "name": "Read Action",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        220,
+        400
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "a1",
+              "name": "id",
+              "type": "string",
+              "value": "={{ /^rec[A-Za-z0-9]{14}$/.test(String($json.body?.id ?? '')) ? $json.body.id : '' }}"
+            },
+            {
+              "id": "a2",
+              "name": "t",
+              "type": "string",
+              "value": "={{ /^[a-z0-9]{20,40}$/.test(String($json.body?.t ?? '')) ? $json.body.t : '' }}"
+            },
+            {
+              "id": "a3",
+              "name": "action",
+              "type": "string",
+              "value": "={{ $json.body?.action === 'reject' || ($json.body?.action === 'approve' && !String($json.body?.reason ?? '').trim()) ? $json.body.action : 'unknown' }}"
+            },
+            {
+              "id": "a4",
+              "name": "reviewer",
+              "type": "string",
+              "value": "={{ String($json.body?.reviewer ?? '').slice(0, 60) }}"
+            },
+            {
+              "id": "a5",
+              "name": "reason",
+              "type": "string",
+              "value": "={{ String($json.body?.reason ?? '').slice(0, 300) }}"
+            },
+            {
+              "id": "a6",
+              "name": "header",
+              "type": "object",
+              "value": "={{ $json.body?.header && typeof $json.body.header === 'object' ? $json.body.header : {} }}"
+            },
+            {
+              "id": "a7",
+              "name": "lines",
+              "type": "array",
+              "value": "={{ Array.isArray($json.body?.lines) ? $json.body.lines.slice(0, 200) : [] }}"
+            },
+            {
+              "id": "kr",
+              "name": "r",
+              "type": "string",
+              "value": "={{ String($json.params?.r ?? '').toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 40) }}"
+            }
+          ]
+        },
+        "includeOtherFields": false,
+        "mode": "manual"
+      }
+    },
+    {
+      "id": "44165002-3387-4bd2-bb3e-82d8c3f3e764",
+      "name": "Get Invoice For Action",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        440,
+        400
+      ],
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "resource": "record",
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Find Restaurant For Action').first().json.fields?.['Base ID'] || 'none' }}"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "Invoices"
+        },
+        "filterByFormula": "=AND({Token} != '', {Token} = '{{ $('Read Action').item.json.t }}', RECORD_ID() = '{{ $('Read Action').item.json.id || 'none' }}')",
+        "returnAll": true
+      },
+      "retryOnFail": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "ab08e8e5-094e-43b8-b6df-efbcb00a54eb",
+      "name": "Get Lines For Action",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        660,
+        400
+      ],
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "resource": "record",
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Find Restaurant For Action').first().json.fields?.['Base ID'] || 'none' }}"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ 'Invoice Lines' }}"
+        },
+        "filterByFormula": "=LEFT({Line Key}, 17) = '{{ $('Read Action').first().json.id || 'none' }}'",
+        "returnAll": true
+      },
+      "executeOnce": true,
+      "retryOnFail": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "6a910f7e-a8eb-4c11-a482-9a8570a1e5ea",
+      "name": "Get Suppliers For Action",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        880,
+        400
+      ],
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "resource": "record",
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Find Restaurant For Action').first().json.fields?.['Base ID'] || 'none' }}"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "Suppliers"
+        },
+        "filterByFormula": "TRUE()",
+        "returnAll": true
+      },
+      "executeOnce": true,
+      "retryOnFail": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "56109760-5b26-47fa-aab3-de1b6d00a170",
+      "name": "Get Items For Action",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        1100,
+        400
+      ],
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "resource": "record",
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Find Restaurant For Action').first().json.fields?.['Base ID'] || 'none' }}"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "Items"
+        },
+        "filterByFormula": "TRUE()",
+        "returnAll": true
+      },
+      "executeOnce": true,
+      "retryOnFail": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "4d69bf5b-af53-4a93-a85e-003c4284f0e6",
+      "name": "Get Reviewers For Action",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        1320,
+        400
+      ],
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "resource": "record",
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Find Restaurant For Action').first().json.fields?.['Base ID'] || 'none' }}"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "Staff"
+        },
+        "filterByFormula": "AND({Active}, OR({Role} = 'Admin', {Role} = 'Orderer'))",
+        "returnAll": true
+      },
+      "executeOnce": true,
+      "retryOnFail": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "5fdc67d0-c04f-4d7f-a48c-d17a3639df53",
+      "name": "Check And Plan Action",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1540,
+        400
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "\nconst VAT_RATE = 0.18;\nconst CLEAN_TARGET = 10;        // consecutive approvals without reading corrections before suggesting Auto\nconst EDITABLE = ['Needs Review', 'Duplicate'];\nconst DOC_TYPES = ['Tax Invoice', 'Delivery Note', 'Receipt', 'Tax Invoice Receipt', 'Credit Note', 'Other'];\n\nfunction norm(s) {\n  return String(s || '').replace(/[֑-ׇ]/g, '').replace(/[\"'״׳.,:;\\-–_()/\\\\]/g, ' ').replace(/\\s+/g, ' ').trim().toLowerCase();\n}\nfunction digits(s) { return String(s == null ? '' : s).replace(/\\D/g, ''); }\nfunction num(v) {\n  if (v === null || v === undefined || v === '') return null;\n  const n = Number(String(v).replace(/[₪,\\s]/g, ''));\n  return isFinite(n) ? n : null;\n}\nfunction round2(n) { return Math.round(n * 100) / 100; }\nfunction same(a, b) {\n  const x = num(a); const y = num(b);\n  if (x === null || y === null) return x === y;\n  return Math.abs(x - y) < 0.005;\n}\nfunction validTaxId(d) {\n  if (!/^\\d{5,9}$/.test(d)) return false;\n  const s = d.padStart(9, '0');\n  let sum = 0;\n  for (let i = 0; i < 9; i++) { let n = Number(s[i]) * ((i % 2) + 1); if (n > 9) n -= 9; sum += n; }\n  return sum % 10 === 0;\n}\nfunction selName(v) { return v && typeof v === 'object' ? v.name : (v || ''); }\nfunction lineNoOf(r) { return Number(r.fields['Line No']) || 0; }\n\nfunction planAction(req, invRecs, lineRecs, supplierRecs, itemRecs, staffRecs, nowIso) {\n  const now = nowIso || new Date().toISOString();\n  const fail = (code, error) => ({ ok: false, code, error, invoiceUpdates: [], lineUpdates: [], lineCreates: [], lineDeletes: [], itemUpdates: [], supplierUpdates: [], notify: '' });\n  const inv = invRecs.find(r => r.id === req.id && r.fields && r.fields.Token && r.fields.Token === req.t);\n  if (!inv) return fail(403, 'הקישור לא תקין או שפג תוקפו.');\n  const f = inv.fields;\n  const status = selName(f.Status);\n  if (!EDITABLE.includes(status)) return fail(409, 'המסמך כבר טופל (' + status + '). רעננו את הדף.');\n  const staff = staffRecs.map(r => r.fields && r.fields.Name).filter(Boolean);\n  const reviewer = staff.includes(req.reviewer) ? req.reviewer : '';\n  if (!reviewer) return fail(400, 'בחרו מי מאשר.');\n\n  if (req.action === 'reject') {\n    const reason = String(req.reason || '').trim().slice(0, 300);\n    if (!reason) return fail(400, 'כתבו סיבה לדחייה.');\n    return {\n      ok: true, status: 'Rejected', message: 'המסמך נדחה ולא ייוצא.', notify: '',\n      invoiceUpdates: [{ id: inv.id, Status: 'Rejected', 'Reviewed By': reviewer, 'Reviewed At': now, Issues: ('נדחה: ' + reason + '\\n' + (f.Issues || '')).trim() }],\n      lineUpdates: [], lineCreates: [], lineDeletes: [], itemUpdates: [], supplierUpdates: [],\n    };\n  }\n  if (req.action !== 'approve') return fail(400, 'פעולה לא מוכרת.');\n\n  const h = req.header || {};\n  const supplier = supplierRecs.find(r => r.id === h.supplierId);\n  if (!supplier) return fail(400, 'בחרו ספק.');\n  const docType = DOC_TYPES.includes(h.docType) ? h.docType : 'Other';\n  const docNumber = String(h.docNumber || '').trim().slice(0, 40);\n  if (!docNumber) return fail(400, 'חסר מספר מסמך.');\n  const docDate = /^\\d{4}-\\d{2}-\\d{2}$/.test(String(h.docDate || '')) ? h.docDate : '';\n  if (!docDate) return fail(400, 'חסר תאריך מסמך.');\n  const subtotal = num(h.subtotal); const vat = num(h.vat); const total = num(h.total);\n\n  const existing = lineRecs.filter(r => (r.fields.Invoice || []).includes(inv.id));\n  const byId = {}; existing.forEach(r => { byId[r.id] = r; });\n  const itemsById = {}; itemRecs.forEach(r => { itemsById[r.id] = r; });\n  const sent = Array.isArray(req.lines) ? req.lines.slice(0, 200) : [];\n\n  // reading corrections: anything the model read that the reviewer changed (not item links, not supplier picking when unmatched)\n  const corrections = [];\n  const prevSupplier = (f.Supplier || [])[0] || '';\n  if (prevSupplier && prevSupplier !== supplier.id) corrections.push('ספק');\n  if (selName(f['Doc Type']) !== docType) corrections.push('סוג מסמך');\n  if (String(f['Doc Number'] || '') !== docNumber) corrections.push('מספר מסמך');\n  if (String(f['Doc Date'] || '') !== docDate) corrections.push('תאריך');\n  if (!same(f.Subtotal, subtotal)) corrections.push('סה\"כ לפני מע\"מ');\n  if (!same(f.VAT, vat)) corrections.push('מע\"מ');\n  if (!same(f.Total, total)) corrections.push('סה\"כ');\n\n  const lineUpdates = []; const lineCreates = []; const lineDeletes = [];\n  const itemPatch = {};\n  let maxNo = existing.reduce((m, r) => Math.max(m, lineNoOf(r)), 0);\n  const kept = new Set();\n  // R2d: Received Qty (delivery note only). Empty = Qty. Changing it is not a reading correction.\n  const isNote = docType === 'Delivery Note';\n  const badReceived = [];\n  const issuesWith = (prev, qty, rec) => {\n    const out = (prev || []).map(selName).filter(i => i && i !== 'Shortage');\n    if (rec != null && qty != null && rec < qty - 1e-9) out.push('Shortage');\n    return out;\n  };\n  for (const l of sent) {\n    const itemId = l.itemId && itemsById[l.itemId] ? l.itemId : '';\n    const qty = num(l.qty); const price = num(l.unitPrice); const lt = num(l.lineTotal);\n    const rec = isNote ? num(l.receivedQty) : null;\n    const old = l.id ? byId[l.id] : null;\n    if (l.id && !old) continue;                       // not a line of this invoice: ignore\n    if (old && l.remove) { lineDeletes.push({ id: old.id }); corrections.push('שורה ' + lineNoOf(old) + ' נמחקה'); continue; }\n    if (!old && l.remove) continue;\n    if (rec != null && (rec < 0 || (qty != null && rec > qty + 1e-9))) { badReceived.push(old ? lineNoOf(old) : 'חדשה'); continue; }\n    let desc;\n    if (old) {\n      kept.add(old.id);\n      const of = old.fields;\n      if (!same(of.Qty, qty) || !same(of['Unit Price'], price) || !same(of['Line Total'], lt)) corrections.push('שורה ' + lineNoOf(old));\n      desc = of['Description Read'] || '';\n      const item = itemId ? itemsById[itemId] : null;\n      lineUpdates.push({ id: old.id, Item: itemId ? [itemId] : [], Qty: qty, Unit: String(l.unit || of.Unit || '').slice(0, 30), 'Unit Price': price, 'Line Total': lt,\n        'Received Qty': rec, Issue: issuesWith(of.Issue, qty, rec),\n        Line: lineNoOf(old) + '. ' + (item ? item.fields.Item : desc || '?') });\n    } else {\n      desc = String(l.description || '').trim().slice(0, 120);\n      if (!desc && !itemId) continue;\n      maxNo += 1;\n      corrections.push('שורה חדשה');\n      const item = itemId ? itemsById[itemId] : null;\n      lineCreates.push({ Line: maxNo + '. ' + (item ? item.fields.Item : desc), Invoice: [inv.id], Item: itemId ? [itemId] : [], 'Line No': maxNo,\n        'Description Read': desc, Qty: qty, Unit: String(l.unit || '').slice(0, 30), 'Unit Price': price, 'Line Total': lt, 'Line Key': inv.id + '|' + maxNo,\n        'Received Qty': rec, Issue: issuesWith([], qty, rec) });\n    }\n    if (itemId) {\n      const p = itemPatch[itemId] || (itemPatch[itemId] = { id: itemId });\n      if (price != null && docType !== 'Credit Note') { // a credit note is not a purchase price\n        const disc = old ? (num(old.fields['Discount %']) || 0) : 0;\n        p['Last Unit Price'] = round2(price * (1 - disc));\n        p['Last Price Date'] = docDate;\n      }\n      if (l.alias && desc) {\n        const it = itemsById[itemId].fields;\n        const current = p.Aliases != null ? p.Aliases : String(it.Aliases || '');\n        const keys = [it.Item].concat(current.split('\\n')).map(norm);\n        if (!keys.includes(norm(desc))) p.Aliases = (current ? current + '\\n' : '') + desc;\n      }\n    }\n  }\n  // lines missing from the request stay untouched (safer than deleting)\n  if (badReceived.length) return fail(400, 'הכמות שהתקבלה לא תקינה (שלילית או יותר ממה שבתעודה) בשורות: ' + badReceived.join(', ') + '.');\n\n  const corrected = corrections.length > 0;\n  const sf = supplier.fields;\n  const prevClean = Number(sf['Clean Approvals']) || 0;\n  const clean = corrected ? 0 : prevClean + 1;\n  const supUpdate = { id: supplier.id, 'Clean Approvals': clean };\n  const taxRead = digits(f['Supplier Tax ID Read']);\n  let taxNote = '';\n  if (!digits(sf['Tax ID']) && taxRead && validTaxId(taxRead) && !corrections.includes('ספק')) { supUpdate['Tax ID'] = taxRead; taxNote = ' מספר העוסק נשמר לספק.'; }\n  const mode = selName(sf['Invoice Mode']) || 'Review';\n  const notify = (!corrected && mode !== 'Auto' && clean === CLEAN_TARGET)\n    ? '<b>ספק מוכן לאישור אוטומטי</b>\\n' + sf.Supplier + ': ' + CLEAN_TARGET + ' מסמכים ברצף אושרו בלי תיקון קריאה.\\nכדי להפעיל: ב-Airtable, טבלת Suppliers, Invoice Mode = Auto. מאז, רק מסמך עם חריגה יגיע אליך.'\n    : '';\n\n  const dedupeKey = supplier.id + '|' + docType + '|' + docNumber.replace(/\\s+/g, '');\n  const uniq = Array.from(new Set(corrections));\n  return {\n    ok: true, status: 'Approved', notify, corrected,\n    message: 'אושר.' + (corrected ? ' תיקונים: ' + uniq.join(', ') + '. מונה האישורים הנקיים של הספק התאפס.' : ' בלי תיקונים (' + clean + '/' + CLEAN_TARGET + ' לספק).') + taxNote,\n    invoiceUpdates: [{ id: inv.id, Status: 'Approved', 'Reviewed By': reviewer, 'Reviewed At': now, Corrected: corrected, Supplier: [supplier.id],\n      'Doc Type': docType, 'Doc Number': docNumber, 'Doc Date': docDate, Subtotal: subtotal, VAT: vat, Total: total, 'Dedupe Key': dedupeKey,\n      Invoice: sf.Supplier + ' – ' + ({ 'Tax Invoice': 'חשבונית מס', 'Delivery Note': 'תעודת משלוח', Receipt: 'קבלה', 'Tax Invoice Receipt': 'חשבונית מס/קבלה', 'Credit Note': 'תעודת זיכוי', Other: 'מסמך' })[docType] + ' ' + docNumber }],\n    lineUpdates, lineCreates, lineDeletes, itemUpdates: Object.values(itemPatch).filter(p => Object.keys(p).length > 1), supplierUpdates: [supUpdate],\n  };\n}\n\nconst req = $('Read Action').first().json;\nconst all = n => $(n).all().map(i => i.json).filter(r => r && r.id);\nreturn [{ json: planAction(req, all('Get Invoice For Action'), all('Get Lines For Action'), all('Get Suppliers For Action'), all('Get Items For Action'), all('Get Reviewers For Action')) }];\n"
+      }
+    },
+    {
+      "id": "6e5fb6ed-92d2-4744-8e12-546f2b1f75e8",
+      "name": "Action OK?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1760,
+        400
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "leftValue": "={{ $json.ok }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              },
+              "rightValue": ""
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "7310c4ae-5beb-47ae-b96d-8cc8b63c3bf5",
+      "name": "Apply",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        1980,
+        300
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "2944765f-8c08-4a76-abce-2c56f55b6383",
+      "name": "Reply Error",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        1980,
+        560
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { ok: false, error: $json.error } }}",
+        "options": {
+          "responseCode": "={{ $json.code || 400 }}",
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Cache-Control",
+                "value": "no-store"
+              },
+              {
+                "name": "X-Robots-Tag",
+                "value": "noindex, nofollow"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "5a633fcb-2916-4514-8d98-cab659753ae8",
+      "name": "Line Updates",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1.1,
+      "position": [
+        2200,
+        0
+      ],
+      "parameters": {
+        "fieldToSplitOut": "lineUpdates"
+      }
+    },
+    {
+      "id": "e3fe56f7-7748-4e95-b7d9-bcca33a5bc0f",
+      "name": "Update Lines",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        2420,
+        0
+      ],
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "resource": "record",
+        "operation": "update",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Find Restaurant For Action').first().json.fields?.['Base ID'] || 'none' }}"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ 'Invoice Lines' }}"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "matchingColumns": [
+            "id"
+          ],
+          "value": {},
+          "schema": [
+            {
+              "id": "id",
+              "displayName": "id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Line",
+              "displayName": "Line",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Invoice",
+              "displayName": "Invoice",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "array",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Item",
+              "displayName": "Item",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "array",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Line No",
+              "displayName": "Line No",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Description Read",
+              "displayName": "Description Read",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Qty",
+              "displayName": "Qty",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Unit",
+              "displayName": "Unit",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Unit Price",
+              "displayName": "Unit Price",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Line Total",
+              "displayName": "Line Total",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Line Key",
+              "displayName": "Line Key",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Received Qty",
+              "displayName": "Received Qty",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Issue",
+              "displayName": "Issue",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "array",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ]
+        },
+        "options": {
+          "typecast": true
+        }
+      },
+      "retryOnFail": true
+    },
+    {
+      "id": "1a775bae-cd27-4f92-a105-fba00129b6fb",
+      "name": "New Lines",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1.1,
+      "position": [
+        2200,
+        120
+      ],
+      "parameters": {
+        "fieldToSplitOut": "lineCreates"
+      }
+    },
+    {
+      "id": "224e8cbe-d2b3-474a-b9b2-b7b4330a78d6",
+      "name": "Create Lines",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        2420,
+        120
+      ],
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "resource": "record",
+        "operation": "create",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Find Restaurant For Action').first().json.fields?.['Base ID'] || 'none' }}"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ 'Invoice Lines' }}"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "matchingColumns": [],
+          "value": {},
+          "schema": [
+            {
+              "id": "Line",
+              "displayName": "Line",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Invoice",
+              "displayName": "Invoice",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "array",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Item",
+              "displayName": "Item",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "array",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Line No",
+              "displayName": "Line No",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Description Read",
+              "displayName": "Description Read",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Qty",
+              "displayName": "Qty",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Unit",
+              "displayName": "Unit",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Unit Price",
+              "displayName": "Unit Price",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Line Total",
+              "displayName": "Line Total",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Line Key",
+              "displayName": "Line Key",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Received Qty",
+              "displayName": "Received Qty",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Issue",
+              "displayName": "Issue",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "array",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ]
+        },
+        "options": {
+          "typecast": true
+        }
+      },
+      "retryOnFail": true
+    },
+    {
+      "id": "448b8c38-3fd7-4e5f-ac32-489f51e78578",
+      "name": "Removed Lines",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1.1,
+      "position": [
+        2200,
+        240
+      ],
+      "parameters": {
+        "fieldToSplitOut": "lineDeletes"
+      }
+    },
+    {
+      "id": "b83855fc-e46f-44af-90a2-26dedf850c48",
+      "name": "Delete Lines",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        2420,
+        240
+      ],
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "resource": "record",
+        "operation": "deleteRecord",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Find Restaurant For Action').first().json.fields?.['Base ID'] || 'none' }}"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ 'Invoice Lines' }}"
+        },
+        "id": "={{ $json.id }}"
+      },
+      "retryOnFail": true
+    },
+    {
+      "id": "d4da6019-5842-43fc-80bb-814fd8557d15",
+      "name": "Item Updates",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1.1,
+      "position": [
+        2200,
+        360
+      ],
+      "parameters": {
+        "fieldToSplitOut": "itemUpdates"
+      }
+    },
+    {
+      "id": "1005f5fc-ab37-488a-9aed-11a4ec6bed75",
+      "name": "Update Items",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        2420,
+        360
+      ],
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "resource": "record",
+        "operation": "update",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Find Restaurant For Action').first().json.fields?.['Base ID'] || 'none' }}"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "Items"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "matchingColumns": [
+            "id"
+          ],
+          "value": {},
+          "schema": [
+            {
+              "id": "id",
+              "displayName": "id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Last Unit Price",
+              "displayName": "Last Unit Price",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Last Price Date",
+              "displayName": "Last Price Date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Aliases",
+              "displayName": "Aliases",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ]
+        },
+        "options": {
+          "typecast": true
+        }
+      },
+      "retryOnFail": true
+    },
+    {
+      "id": "4041adcd-44d3-43ec-8066-92564e360100",
+      "name": "Supplier Updates",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1.1,
+      "position": [
+        2200,
+        480
+      ],
+      "parameters": {
+        "fieldToSplitOut": "supplierUpdates"
+      }
+    },
+    {
+      "id": "baf25529-7240-4023-951a-2fcd4e6c2177",
+      "name": "Update Supplier",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        2420,
+        480
+      ],
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "resource": "record",
+        "operation": "update",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Find Restaurant For Action').first().json.fields?.['Base ID'] || 'none' }}"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "Suppliers"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "matchingColumns": [
+            "id"
+          ],
+          "value": {},
+          "schema": [
+            {
+              "id": "id",
+              "displayName": "id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Clean Approvals",
+              "displayName": "Clean Approvals",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Tax ID",
+              "displayName": "Tax ID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ]
+        },
+        "options": {
+          "typecast": true
+        }
+      },
+      "retryOnFail": true
+    },
+    {
+      "id": "7d4f71fb-e51c-4c98-a49a-0892631b4535",
+      "name": "Suggest Auto?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2640,
+        480
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "leftValue": "={{ $('Check And Plan Action').first().json.notify }}",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              },
+              "rightValue": ""
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "863860d9-0311-4179-9b83-5bbba33f8992",
+      "name": "Suggest Auto Mode",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        2860,
+        480
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "sendMessage",
+        "chatId": "={{ $('Get Settings For Action').first().json.fields?.['Alert Chat ID'] || 'YOUR_TELEGRAM_CHAT_ID' }}",
+        "text": "={{ $('Check And Plan Action').first().json.notify }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "disable_web_page_preview": true,
+          "parse_mode": "HTML"
+        }
+      },
+      "retryOnFail": true
+    },
+    {
+      "id": "2f1897e4-3f0f-411c-9fbf-c7599fc10e51",
+      "name": "Invoice Update",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1.1,
+      "position": [
+        2200,
+        600
+      ],
+      "parameters": {
+        "fieldToSplitOut": "invoiceUpdates"
+      }
+    },
+    {
+      "id": "7818f26f-a6c7-47c6-91e2-003081cd588f",
+      "name": "Update Invoice",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        2420,
+        600
+      ],
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "resource": "record",
+        "operation": "update",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Find Restaurant For Action').first().json.fields?.['Base ID'] || 'none' }}"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "Invoices"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "matchingColumns": [
+            "id"
+          ],
+          "value": {},
+          "schema": [
+            {
+              "id": "id",
+              "displayName": "id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Status",
+              "displayName": "Status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Reviewed By",
+              "displayName": "Reviewed By",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Reviewed At",
+              "displayName": "Reviewed At",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Corrected",
+              "displayName": "Corrected",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "boolean",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Supplier",
+              "displayName": "Supplier",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "array",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Doc Type",
+              "displayName": "Doc Type",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Doc Number",
+              "displayName": "Doc Number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Doc Date",
+              "displayName": "Doc Date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Subtotal",
+              "displayName": "Subtotal",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "VAT",
+              "displayName": "VAT",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Total",
+              "displayName": "Total",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Dedupe Key",
+              "displayName": "Dedupe Key",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Invoice",
+              "displayName": "Invoice",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Issues",
+              "displayName": "Issues",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ]
+        },
+        "options": {
+          "typecast": true
+        }
+      },
+      "retryOnFail": true
+    },
+    {
+      "id": "3f3f16e9-2f13-40eb-9651-ded6c72ccca6",
+      "name": "Reply Saved",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        2640,
+        600
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { ok: true, status: $('Check And Plan Action').first().json.status, message: $('Check And Plan Action').first().json.message } }}",
+        "options": {
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Cache-Control",
+                "value": "no-store"
+              },
+              {
+                "name": "X-Robots-Tag",
+                "value": "noindex, nofollow"
+              }
+            ]
+          }
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "0c1b2c36-fa43-4f55-9669-c3b779073cd3",
+      "name": "Export Form",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.6,
+      "position": [
+        0,
+        900
+      ],
+      "parameters": {
+        "authentication": "n8nUserAuth",
+        "formTitle": "ייצוא מסמכי ספק",
+        "formDescription": "קובץ CSV של כל המסמכים שאושרו ועוד לא יוצאו, שורה לכל פריט. מתאים לייבוא ל-ERP או ל-Excel.",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "קוד מסעדה",
+              "fieldName": "restaurant",
+              "fieldType": "text",
+              "placeholder": "pilot",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "מה לעשות",
+              "fieldName": "mode",
+              "fieldOptions": {
+                "values": [
+                  {
+                    "option": "ייצוא וסימון כמיוצא"
+                  },
+                  {
+                    "option": "תצוגה מקדימה (בלי לסמן)"
+                  }
+                ]
+              },
+              "fieldType": "dropdown",
+              "requiredField": true
+            }
+          ]
+        },
+        "responseMode": "lastNode",
+        "options": {
+          "path": "pilot-invoice-export",
+          "buttonLabel": "הורדה",
+          "appendAttribution": false
+        }
+      }
+    },
+    {
+      "id": "31b5dfd1-fd1e-484a-8a64-acd710f91d70",
+      "name": "Get Ready Documents",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        220,
+        900
+      ],
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "resource": "record",
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Find Restaurant For Export').first().json.fields?.['Base ID'] || 'none' }}"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "Invoices"
+        },
+        "filterByFormula": "AND(OR({Status} = 'Approved', {Status} = 'Auto Approved'), {Exported At} = '')",
+        "returnAll": true
+      },
+      "executeOnce": true,
+      "retryOnFail": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "ff8c81c5-10eb-410d-91f6-258b29f1a00e",
+      "name": "Get Export Lines",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        440,
+        900
+      ],
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "resource": "record",
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Find Restaurant For Export').first().json.fields?.['Base ID'] || 'none' }}"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ 'Invoice Lines' }}"
+        },
+        "filterByFormula": "={{ $('Get Ready Documents').all().filter(i => i.json.id).length ? 'OR(' + $('Get Ready Documents').all().filter(i => i.json.id).map(i => \"LEFT({Line Key}, 17) = '\" + i.json.id + \"'\").join(', ') + ')' : 'FALSE()' }}",
+        "returnAll": true
+      },
+      "executeOnce": true,
+      "retryOnFail": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "2b498aa8-6280-454d-b8c2-b4fd1f9ad9de",
+      "name": "Get Export Suppliers",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        660,
+        900
+      ],
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "resource": "record",
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Find Restaurant For Export').first().json.fields?.['Base ID'] || 'none' }}"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "Suppliers"
+        },
+        "filterByFormula": "TRUE()",
+        "returnAll": true
+      },
+      "executeOnce": true,
+      "retryOnFail": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "7e9f62ff-6f2d-4530-a1b6-15875b362cfc",
+      "name": "Get Export Items",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        880,
+        900
+      ],
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "resource": "record",
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Find Restaurant For Export').first().json.fields?.['Base ID'] || 'none' }}"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "Items"
+        },
+        "filterByFormula": "TRUE()",
+        "returnAll": true
+      },
+      "executeOnce": true,
+      "retryOnFail": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "ee90af3a-db5e-46f3-9ba5-f069078afaeb",
+      "name": "Build Export",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1100,
+        900
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "\nfunction round2(n) { return Math.round(n * 100) / 100; }\nfunction selName(v) { return v && typeof v === 'object' ? v.name : (v || ''); }\nfunction lineNoOf(r) { return Number(r.fields['Line No']) || 0; }\n\nfunction exportRows(invRecs, lineRecs, supplierRecs, itemRecs, mode, nowIso) {\n  const now = nowIso || new Date().toISOString();\n  const ready = invRecs.filter(r => ['Approved', 'Auto Approved'].includes(selName(r.fields.Status)) && !r.fields['Exported At']);\n  const sup = {}; supplierRecs.forEach(r => { sup[r.id] = r.fields; });\n  const items = {}; itemRecs.forEach(r => { items[r.id] = r.fields; });\n  const rows = [];\n  const sorted = ready.slice().sort((a, b) => String(a.fields['Doc Date'] || '').localeCompare(String(b.fields['Doc Date'] || '')));\n  for (const inv of sorted) {\n    const f = inv.fields;\n    const s = sup[(f.Supplier || [])[0]] || {};\n    const head = {\n      doc_type: selName(f['Doc Type']), doc_number: f['Doc Number'] || '', doc_date: f['Doc Date'] || '',\n      supplier_name: s.Supplier || f['Supplier Name Read'] || '', supplier_tax_id: s['Tax ID'] || f['Supplier Tax ID Read'] || '',\n    };\n    const tail = { doc_subtotal: f.Subtotal ?? '', doc_vat: f.VAT ?? '', doc_total: f.Total ?? '', status: selName(f.Status), approved_by: f['Reviewed By'] || (selName(f.Status) === 'Auto Approved' ? 'auto' : ''), record_id: inv.id };\n    const lines = lineRecs.filter(l => (l.fields.Invoice || []).includes(inv.id)).sort((a, b) => lineNoOf(a) - lineNoOf(b));\n    if (!lines.length) rows.push(Object.assign({}, head, { line_no: '', item: '', supplier_item_code: '', description: '', qty: '', unit: '', unit_price: '', discount_pct: '', line_total: '' }, tail));\n    for (const l of lines) {\n      const lf = l.fields;\n      const it = items[(lf.Item || [])[0]] || {};\n      rows.push(Object.assign({}, head, {\n        line_no: lineNoOf(l), item: it.Item || '', supplier_item_code: lf['Item Code Read'] || '', description: lf['Description Read'] || '',\n        qty: lf.Qty ?? '', unit: lf.Unit || '', unit_price: lf['Unit Price'] ?? '', discount_pct: lf['Discount %'] != null ? round2(lf['Discount %'] * 100) : '', line_total: lf['Line Total'] ?? '',\n      }, tail));\n    }\n  }\n  const marks = mode === 'mark' ? sorted.map(r => ({ id: r.id, Status: 'Exported', 'Exported At': now })) : [];\n  return { rows, marks, docs: sorted.length, fileName: 'supplier-documents-' + now.slice(0, 10) + '.csv' };\n}\n\nconst form = $('Export Form').first().json;\nconst choice = String(form.mode ?? form['מה לעשות'] ?? '');\nconst all = n => $(n).all().map(i => i.json).filter(r => r && r.id);\nreturn [{ json: exportRows(all('Get Ready Documents'), all('Get Export Lines'), all('Get Export Suppliers'), all('Get Export Items'), choice.startsWith('ייצוא') ? 'mark' : 'preview') }];\n"
+      }
+    },
+    {
+      "id": "98b94133-0b37-4722-9db0-18ebdb62950a",
+      "name": "Anything To Export?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1320,
+        900
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "leftValue": "={{ $json.docs > 0 }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              },
+              "rightValue": ""
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "68427ac3-9a7f-4345-bca6-3049ad6cb825",
+      "name": "Rows",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1.1,
+      "position": [
+        1540,
+        820
+      ],
+      "parameters": {
+        "fieldToSplitOut": "rows"
+      }
+    },
+    {
+      "id": "8a2c2744-ea51-4163-a568-a5d95a70c822",
+      "name": "Nothing To Export",
+      "type": "n8n-nodes-base.form",
+      "typeVersion": 2.5,
+      "position": [
+        1540,
+        1000
+      ],
+      "parameters": {
+        "operation": "completion",
+        "respondWith": "text",
+        "completionTitle": "אין מה לייצא",
+        "completionMessage": "אין מסמכים מאושרים שעוד לא יוצאו."
+      }
+    },
+    {
+      "id": "b6936dd3-1786-4100-bad3-f4a8b2180ce8",
+      "name": "Make CSV",
+      "type": "n8n-nodes-base.convertToFile",
+      "typeVersion": 1.2,
+      "position": [
+        1760,
+        820
+      ],
+      "parameters": {
+        "operation": "csv",
+        "binaryPropertyName": "data",
+        "options": {
+          "fileName": "={{ $('Build Export').first().json.fileName }}",
+          "addBOM": true,
+          "headerRow": true,
+          "encoding": "utf8"
+        }
+      }
+    },
+    {
+      "id": "06e6668f-d570-4555-8e2c-71c22a70bbdc",
+      "name": "Export Marks",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1980,
+        740
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "return ($('Build Export').first().json.marks || []).map(m => ({ json: m }));"
+      }
+    },
+    {
+      "id": "4bcd3617-9998-4f62-bf86-c210ed73f9cd",
+      "name": "Mark Exported",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        2200,
+        740
+      ],
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "resource": "record",
+        "operation": "update",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Find Restaurant For Export').first().json.fields?.['Base ID'] || 'none' }}"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "Invoices"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "matchingColumns": [
+            "id"
+          ],
+          "value": {},
+          "schema": [
+            {
+              "id": "id",
+              "displayName": "id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Status",
+              "displayName": "Status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Exported At",
+              "displayName": "Exported At",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ]
+        },
+        "options": {
+          "typecast": true
+        }
+      },
+      "retryOnFail": true
+    },
+    {
+      "id": "4c9ec28d-9f0a-44b5-8011-7740aa44de81",
+      "name": "Download CSV",
+      "type": "n8n-nodes-base.form",
+      "typeVersion": 2.5,
+      "position": [
+        1980,
+        900
+      ],
+      "parameters": {
+        "operation": "completion",
+        "respondWith": "returnBinary",
+        "inputDataFieldName": "data",
+        "completionTitle": "הקובץ מוכן",
+        "completionMessage": "={{ $('Build Export').first().json.docs + ' מסמכים, ' + $('Build Export').first().json.rows.length + ' שורות.' + ($('Build Export').first().json.marks.length ? ' סומנו כמיוצאים.' : ' תצוגה מקדימה: לא סומנו.') }}"
+      }
+    },
+    {
+      "id": "12764b41-d9a7-4adc-8b3d-96ebd4d6f715",
+      "name": "Sticky Note ed0838fc",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        192,
+        -96
+      ],
+      "parameters": {
+        "content": "## R2c – Supplier Document Review\nGET ?id=<record>&t=<token>: דף בדיקה בטלפון. צילום, פרטי המסמך, שורות, בדיקת סכומים חיה. הקישור מגיע בהתראה של R2a.\nPOST (מהדף): approve שומר תיקונים, מקשר פריטים (אפשר לזכור שם כ-Alias), מעדכן מחיר אחרון ומונה אישורים נקיים של הספק. תיקון קריאה מאפס את המונה. ב-10 אישורים נקיים ברצף: הצעה בטלגרם לעבור ל-Auto. reject: נדחה עם סיבה.\nExport Form (דורש התחברות ל-n8n): CSV של מאושרים שלא יוצאו, אופציונלית מסמן Exported.\nלא נוגע בספק ולא שולח לו כלום.",
+        "color": 4,
+        "width": 384,
+        "height": 224
+      }
+    },
+    {
+      "id": "431a009e-8482-4ab1-9e96-7034a4c07e8e",
+      "name": "Get Settings For Action",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        2000,
+        700
+      ],
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Find Restaurant For Action').first().json.fields?.['Base ID'] || 'none' }}"
+        },
+        "limit": 1,
+        "operation": "search",
+        "options": {},
+        "resource": "record",
+        "returnAll": false,
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "Settings"
+        }
+      },
+      "notes": "שורת ההגדרות של העסק (טבלת Settings).",
+      "retryOnFail": true,
+      "alwaysOutputData": true,
+      "executeOnce": true
+    },
+    {
+      "id": "4b93c81f-c785-4998-b148-29776e31a0f7",
+      "name": "Find Restaurant",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        330,
+        -300
+      ],
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "base": {
+          "__rl": true,
+          "cachedResultName": "Kitchen Ordering – Directory",
+          "mode": "id",
+          "value": "YOUR_DIRECTORY_BASE_ID"
+        },
+        "filterByFormula": "=AND({Active}, {Code} = '{{ String($('Read Link').item.json.r ?? '').toLowerCase().replace(/[^a-z0-9-]/g, '') || 'none' }}')",
+        "limit": 1,
+        "operation": "search",
+        "options": {},
+        "resource": "record",
+        "returnAll": false,
+        "table": {
+          "__rl": true,
+          "cachedResultName": "Restaurants",
+          "mode": "id",
+          "value": "Restaurants"
+        }
+      },
+      "notes": "המסעדה לפי הקוד בקישור (Directory). אין מסעדה פעילה → Base ID ריק והבקשה נדחית.",
+      "retryOnFail": true,
+      "alwaysOutputData": true,
+      "executeOnce": true
+    },
+    {
+      "id": "35bf3089-4ad6-4cc4-ac09-6af35025cfc6",
+      "name": "Find Restaurant For Action",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        330,
+        500
+      ],
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "base": {
+          "__rl": true,
+          "cachedResultName": "Kitchen Ordering – Directory",
+          "mode": "id",
+          "value": "YOUR_DIRECTORY_BASE_ID"
+        },
+        "filterByFormula": "=AND({Active}, {Code} = '{{ String($('Read Action').item.json.r ?? '').toLowerCase().replace(/[^a-z0-9-]/g, '') || 'none' }}')",
+        "limit": 1,
+        "operation": "search",
+        "options": {},
+        "resource": "record",
+        "returnAll": false,
+        "table": {
+          "__rl": true,
+          "cachedResultName": "Restaurants",
+          "mode": "id",
+          "value": "Restaurants"
+        }
+      },
+      "notes": "המסעדה לפי הקוד בקישור (Directory). אין מסעדה פעילה → Base ID ריק והבקשה נדחית.",
+      "retryOnFail": true,
+      "alwaysOutputData": true,
+      "executeOnce": true
+    },
+    {
+      "id": "3533899c-19af-4f25-855f-8c6710346882",
+      "name": "Find Restaurant For Export",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        230,
+        1300
+      ],
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "base": {
+          "__rl": true,
+          "cachedResultName": "Kitchen Ordering – Directory",
+          "mode": "id",
+          "value": "YOUR_DIRECTORY_BASE_ID"
+        },
+        "filterByFormula": "=AND({Active}, {Code} = '{{ String($('Export Form').first().json.restaurant ?? '').toLowerCase().replace(/[^a-z0-9-]/g, '') || 'none' }}')",
+        "limit": 1,
+        "operation": "search",
+        "options": {},
+        "resource": "record",
+        "returnAll": false,
+        "table": {
+          "__rl": true,
+          "cachedResultName": "Restaurants",
+          "mode": "id",
+          "value": "Restaurants"
+        }
+      },
+      "notes": "המסעדה לפי הקוד בטופס (Directory). אין מסעדה פעילה → הייצוא נכשל.",
+      "retryOnFail": true,
+      "alwaysOutputData": true,
+      "executeOnce": true
+    },
+    {
+      "id": "4049553a-83ee-4393-a83c-7070ec1dfe24",
+      "name": "Delivery Match",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        2640,
+        780
+      ],
+      "parameters": {
+        "source": "database",
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_R2D_WORKFLOW_ID",
+          "cachedResultName": "R2d - Delivery Match"
+        },
+        "mode": "once",
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "restaurant": "={{ $('Find Restaurant For Action').first().json.fields?.Code }}",
+            "baseId": "={{ $('Find Restaurant For Action').first().json.fields?.['Base ID'] }}",
+            "invoiceId": "={{ $('Read Action').first().json.id }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "restaurant",
+              "displayName": "restaurant",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "baseId",
+              "displayName": "baseId",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "invoiceId",
+              "displayName": "invoiceId",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {
+          "waitForSubWorkflow": false
+        }
+      },
+      "notes": "R6a בדיקת מחירים, בלי המתנה. R6a מדלג על מסמך שלא אושר (דחייה).",
+      "onError": "continueRegularOutput",
+      "executeOnce": true
+    }
+  ],
+  "connections": {
+    "Open Review Page": {
+      "main": [
+        [
+          {
+            "node": "Read Link",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Read Action",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Invoice": {
+      "main": [
+        [
+          {
+            "node": "Get Lines",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Lines": {
+      "main": [
+        [
+          {
+            "node": "Get Suppliers",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Suppliers": {
+      "main": [
+        [
+          {
+            "node": "Get Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Items": {
+      "main": [
+        [
+          {
+            "node": "Get Reviewers",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Reviewers": {
+      "main": [
+        [
+          {
+            "node": "Build Page Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Page Data": {
+      "main": [
+        [
+          {
+            "node": "Review Page HTML",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Review Page HTML": {
+      "main": [
+        [
+          {
+            "node": "Send Page",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Invoice For Action": {
+      "main": [
+        [
+          {
+            "node": "Get Lines For Action",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Lines For Action": {
+      "main": [
+        [
+          {
+            "node": "Get Suppliers For Action",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Suppliers For Action": {
+      "main": [
+        [
+          {
+            "node": "Get Items For Action",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Items For Action": {
+      "main": [
+        [
+          {
+            "node": "Get Reviewers For Action",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check And Plan Action": {
+      "main": [
+        [
+          {
+            "node": "Action OK?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Action OK?": {
+      "main": [
+        [
+          {
+            "node": "Apply",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Reply Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Apply": {
+      "main": [
+        [
+          {
+            "node": "Line Updates",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "New Lines",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Removed Lines",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Item Updates",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Supplier Updates",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Invoice Update",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Line Updates": {
+      "main": [
+        [
+          {
+            "node": "Update Lines",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "New Lines": {
+      "main": [
+        [
+          {
+            "node": "Create Lines",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Removed Lines": {
+      "main": [
+        [
+          {
+            "node": "Delete Lines",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Item Updates": {
+      "main": [
+        [
+          {
+            "node": "Update Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Supplier Updates": {
+      "main": [
+        [
+          {
+            "node": "Update Supplier",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update Supplier": {
+      "main": [
+        [
+          {
+            "node": "Suggest Auto?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Suggest Auto?": {
+      "main": [
+        [
+          {
+            "node": "Suggest Auto Mode",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Invoice Update": {
+      "main": [
+        [
+          {
+            "node": "Update Invoice",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update Invoice": {
+      "main": [
+        [
+          {
+            "node": "Reply Saved",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Delivery Match",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Ready Documents": {
+      "main": [
+        [
+          {
+            "node": "Get Export Lines",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Export Lines": {
+      "main": [
+        [
+          {
+            "node": "Get Export Suppliers",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Export Suppliers": {
+      "main": [
+        [
+          {
+            "node": "Get Export Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Export Items": {
+      "main": [
+        [
+          {
+            "node": "Build Export",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Export": {
+      "main": [
+        [
+          {
+            "node": "Anything To Export?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Anything To Export?": {
+      "main": [
+        [
+          {
+            "node": "Rows",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Nothing To Export",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Rows": {
+      "main": [
+        [
+          {
+            "node": "Make CSV",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Make CSV": {
+      "main": [
+        [
+          {
+            "node": "Export Marks",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Download CSV",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Export Marks": {
+      "main": [
+        [
+          {
+            "node": "Mark Exported",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Reviewers For Action": {
+      "main": [
+        [
+          {
+            "node": "Get Settings For Action",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Settings For Action": {
+      "main": [
+        [
+          {
+            "node": "Check And Plan Action",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Link": {
+      "main": [
+        [
+          {
+            "node": "Find Restaurant",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find Restaurant": {
+      "main": [
+        [
+          {
+            "node": "Get Invoice",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Action": {
+      "main": [
+        [
+          {
+            "node": "Find Restaurant For Action",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find Restaurant For Action": {
+      "main": [
+        [
+          {
+            "node": "Get Invoice For Action",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Export Form": {
+      "main": [
+        [
+          {
+            "node": "Find Restaurant For Export",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find Restaurant For Export": {
+      "main": [
+        [
+          {
+            "node": "Get Ready Documents",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {}
+}

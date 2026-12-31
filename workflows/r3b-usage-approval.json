@@ -1,0 +1,1013 @@
+{
+  "name": "R3b - Usage Approval",
+  "nodes": [
+    {
+      "id": "d9b16890-17d6-4d61-8fa2-2cc14b5be9f1",
+      "name": "Open Usage Page",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.2,
+      "position": [
+        0,
+        80
+      ],
+      "parameters": {
+        "httpMethod": [
+          "GET",
+          "POST"
+        ],
+        "path": "pilot-usage/:r",
+        "responseMode": "responseNode",
+        "options": {
+          "ignoreBots": true
+        },
+        "multipleMethods": true
+      }
+    },
+    {
+      "id": "491169df-472f-4938-b168-09db61430f2e",
+      "name": "Read Link",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        224,
+        80
+      ],
+      "parameters": {
+        "mode": "manual",
+        "includeOtherFields": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "k2",
+              "name": "t",
+              "type": "string",
+              "value": "={{ /^[a-z0-9]{20,40}$/.test(String($json.query?.t ?? '')) ? $json.query.t : '' }}"
+            },
+            {
+              "id": "kr",
+              "name": "r",
+              "type": "string",
+              "value": "={{ String($json.params?.r ?? '').toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 40) }}"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "ca35909f-ce39-48cb-9a6a-fa9b6d6aebd1",
+      "name": "Find Restaurant",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        448,
+        80
+      ],
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "resource": "record",
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_DIRECTORY_BASE_ID",
+          "cachedResultName": "Kitchen Ordering – Directory"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "Restaurants",
+          "cachedResultName": "Restaurants"
+        },
+        "filterByFormula": "=AND({Active}, {Code} = '{{ String($('Read Link').item.json.r ?? '').toLowerCase().replace(/[^a-z0-9-]/g, '') || 'none' }}')",
+        "returnAll": false,
+        "limit": 1,
+        "options": {}
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "6cabe9a1-7170-40d2-b192-3a54b1cd6a87",
+      "name": "Restaurant Found?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        672,
+        80
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "leftValue": "={{ !!$json.fields?.['Base ID'] }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "f3a0ded7-9540-45ef-8ef4-5fbae8bae92b",
+      "name": "Get Suggestions",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        896,
+        0
+      ],
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "resource": "record",
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Find Restaurant').first().json.fields?.['Base ID'] || 'none' }}"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ 'Usage Suggestions' }}"
+        },
+        "filterByFormula": "=AND({Token} != '', {Token} = '{{ $('Read Link').first().json.t || 'none' }}')",
+        "returnAll": true,
+        "options": {}
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "7c07a5bd-039f-4482-a861-f60f9456e96c",
+      "name": "Get Items",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        1120,
+        0
+      ],
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "resource": "record",
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Find Restaurant').first().json.fields?.['Base ID'] || 'none' }}"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "Items"
+        },
+        "filterByFormula": "TRUE()",
+        "returnAll": true,
+        "options": {}
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "43ae7357-b996-44c6-9195-12b69b1a0a06",
+      "name": "Get Reviewers",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        1344,
+        0
+      ],
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "resource": "record",
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Find Restaurant').first().json.fields?.['Base ID'] || 'none' }}"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "Staff"
+        },
+        "filterByFormula": "AND({Active}, OR({Role} = 'Admin', {Role} = 'Orderer'))",
+        "returnAll": true,
+        "options": {}
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "21fb424f-ef44-4751-9468-6ed8659ff689",
+      "name": "Build Page Data",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1568,
+        80
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const sel = v => v && typeof v === 'object' ? v.name : (v || '');\n// nodes after \"Restaurant Found?\" do not run for an unknown restaurant\nconst all = n => { try { return $(n).all().map(i => i.json).filter(r => r && r.id); } catch (e) { return []; } };\n// R5e: a Usage per Guest suggestion is shown in grams / ml per guest when the count unit is kg / liter.\n// The page sends back count units (value / factor).\nfunction display(field, unit) {\n  if (field !== 'Usage per Guest') return { factor: 1, unit: unit, dp: 1 };\n  if (unit === 'ק\"ג') return { factor: 1000, unit: 'גרם לאדם', dp: 1 };\n  if (unit === 'ליטר') return { factor: 1000, unit: 'מ\"ל לאדם', dp: 1 };\n  return { factor: 1, unit: unit + ' לאדם', dp: 4 };\n}\nconst link = $('Read Link').first().json;\nconst rest = ($('Find Restaurant').first().json || {}).fields || {};\nconst items = {};\nall('Get Items').forEach(r => { items[r.id] = r.fields; });\nconst rows = all('Get Suggestions').filter(r => link.t && r.fields.Token === link.t && sel(r.fields.Status) !== 'Superseded');\n\nconst data = !rows.length ? { ok: false } : {\n  ok: true, t: link.t, restaurant: rest.Name || rest.Code || '',\n  rows: rows.map(r => {\n    const f = r.fields;\n    const it = items[(f.Item || [])[0]] || {};\n    const field = sel(f.Field) || 'Daily Usage';\n    const pg = field === 'Usage per Guest';\n    const d = display(field, sel(it['Count Unit']));\n    return {\n      id: r.id, item: it.Item || f.Suggestion || '?', field, unit: d.unit, factor: d.factor, dp: d.dp,\n      // per guest: 0 = no value yet\n      current: pg && !(f.Current > 0) ? null : (f.Current ?? null),\n      measured: f.Measured ?? null, changePct: f['Change %'] ?? null, days: f.Days ?? null, pairs: f.Pairs ?? null,\n      received: f.Received ?? null, period: f.Period || '', note: f.Note || '', status: sel(f.Status),\n      reviewedBy: f['Reviewed By'] || '', now: it[field] ?? null,\n    };\n  }).sort((a, b) => Math.abs(b.changePct || 0) - Math.abs(a.changePct || 0)),\n  reviewers: all('Get Reviewers').map(r => r.fields.Name).filter(Boolean),\n};\nif (data.ok) data.perGuest = data.rows.every(r => r.field === 'Usage per Guest');\nreturn [{ json: { ok: data.ok, dataJson: JSON.stringify(data).replace(/</g, '\\\\u003c') } }];\n"
+      }
+    },
+    {
+      "id": "c89940cc-e610-4bf5-be44-ad4eb1abdb54",
+      "name": "Usage Page HTML",
+      "type": "n8n-nodes-base.html",
+      "typeVersion": 1.2,
+      "position": [
+        1792,
+        80
+      ],
+      "parameters": {
+        "operation": "generateHtmlTemplate",
+        "html": "=<!doctype html>\n<html lang=\"he\" dir=\"rtl\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1, viewport-fit=cover\">\n<meta name=\"robots\" content=\"noindex, nofollow\">\n<meta name=\"referrer\" content=\"no-referrer\">\n<title>צריכה יומית</title>\n<link rel=\"preconnect\" href=\"https://fonts.googleapis.com\">\n<link rel=\"stylesheet\" href=\"https://fonts.googleapis.com/css2?family=Heebo:wght@700;800&family=Assistant:wght@400;600;700&display=swap\">\n<style>[hidden]{display:none!important}\n:root{--navy:#0B2153;--teal:#04858D;--teal-dark:#037A82;--coral:#F26B4F;--bg:#F7F5F2;--surface:#FFFFFF;--line:#E3E1DC;--ink:#0B2153;--muted:#5A6478;--warn-bg:#FDF0EC;--warn-ink:#9A3A24;--ok-bg:#E6F4EF;--ok-ink:#1E6B4F;--display:\"Heebo\",\"Arial\",sans-serif;--body:\"Assistant\",\"Arial\",sans-serif}\n@media (prefers-color-scheme:dark){:root:not([data-theme=\"light\"]){--bg:#0A1327;--surface:#111D38;--line:#23304F;--ink:#EEF1F7;--muted:#A3ADC2;--warn-bg:#3A1F19;--warn-ink:#F6B7A6;--ok-bg:#12352B;--ok-ink:#9FE0C5;--teal-dark:#2BB3BB;color-scheme:dark}}\n:root[data-theme=\"dark\"]{--bg:#0A1327;--surface:#111D38;--line:#23304F;--ink:#EEF1F7;--muted:#A3ADC2;--warn-bg:#3A1F19;--warn-ink:#F6B7A6;--ok-bg:#12352B;--ok-ink:#9FE0C5;--teal-dark:#2BB3BB;color-scheme:dark}\n*{box-sizing:border-box}\nbody{margin:0;background:var(--bg);color:var(--ink);font-family:var(--body);font-size:17px;line-height:1.5}\n.wrap{max-width:560px;margin:0 auto;padding:12px max(16px,env(safe-area-inset-left,0px)) 150px}\nh1{font-family:var(--display);margin:0;font-size:22px;font-weight:800;text-wrap:balance}\nbutton,input,select{font:inherit;color:inherit}\n:is(button,a,select,input):focus-visible{outline:3px solid var(--coral);outline-offset:2px}\n.num{font-variant-numeric:tabular-nums}\n.top{display:grid;gap:6px;padding-block:6px 10px}\n.meta{color:var(--muted);font-size:14px}\n.notice{background:var(--warn-bg);color:var(--warn-ink);border-radius:12px;padding:10px 14px;font-size:15px;margin-block:10px}\n.row{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px 14px;display:grid;gap:8px;margin-bottom:10px}\n.row.off{opacity:.6}\n.head{display:flex;justify-content:space-between;align-items:baseline;gap:8px}\n.head b{font-size:18px}\n.chg{font-weight:700;font-size:15px;padding:1px 8px;border-radius:999px;background:var(--warn-bg);color:var(--warn-ink)}\n.chg.down{background:var(--ok-bg);color:var(--ok-ink)}\n.cmp{display:grid;grid-template-columns:1fr 1fr;gap:8px}\n.cmp div{background:var(--bg);border-radius:10px;padding:6px 10px}\n.cmp small{display:block;color:var(--muted);font-size:13px}\n.cmp span{font-size:20px;font-weight:700}\n.facts{color:var(--muted);font-size:14px}\n.note{font-size:14px;color:var(--warn-ink)}\n.ctl{display:grid;grid-template-columns:auto 1fr;gap:12px;align-items:center}\n.check{display:flex;gap:8px;align-items:center;font-weight:600}\n.check input{width:24px;height:24px}\nlabel.val{display:flex;gap:6px;align-items:center;font-size:14px;color:var(--muted)}\ninput.v,select{width:100%;min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:8px 10px;font-size:17px;color:var(--ink)}\ninput.bad{border-color:var(--coral);background:var(--warn-bg)}\n.status{font-size:14px;font-weight:700;padding:2px 10px;border-radius:999px;background:var(--ok-bg);color:var(--ok-ink);width:fit-content}\n.status.rej{background:var(--warn-bg);color:var(--warn-ink)}\n.bar{position:fixed;inset-inline:0;bottom:0;background:var(--surface);border-top:1px solid var(--line);padding:10px max(16px,env(safe-area-inset-left,0px)) calc(10px + env(safe-area-inset-bottom,0px))}\n.bar .in{max-width:560px;margin:0 auto;display:grid;gap:8px}\n.bar label{display:grid;gap:4px;font-size:14px;color:var(--muted);font-weight:600}\n.btn{min-height:52px;border-radius:12px;border:1px solid var(--teal-dark);background:var(--teal-dark);color:#fff;font-weight:700;font-size:18px;cursor:pointer}\n.btn:disabled{opacity:.55;cursor:default}\n#msg{font-size:15px;min-height:1em}\n</style>\n</head>\n<body>\n<main class=\"wrap\" id=\"app\"></main>\n<div class=\"bar\" id=\"bar\" hidden><div class=\"in\">\n  <label>מי מאשר<select id=\"reviewer\"></select></label>\n  <button class=\"btn\" id=\"save\" type=\"button\">שמירה</button>\n  <div id=\"msg\" role=\"status\" aria-live=\"polite\"></div>\n</div></div>\n<script>\nconst DATA = {{ $json.dataJson }};\nconst app = document.getElementById('app');\nconst esc = s => String(s == null ? '' : s).replace(/[&<>\"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',\"'\":'&#39;'}[c]));\n// values are stored in count units; per guest they are shown as grams / ml (factor 1000)\nconst fmt = (r, v) => v == null ? '–' : String(Math.round(v * r.factor * Math.pow(10, r.dp)) / Math.pow(10, r.dp));\nconst inVal = r => r.measured == null ? '' : r.factor === 1 ? r.measured : Math.round(r.measured * r.factor * 100) / 100;\nconst pct = p => p == null ? 'חדש' : (p > 0 ? '+' : '') + p + '%';\n\nif (!DATA.ok) {\n  app.innerHTML = '<div class=\"top\"><h1>הקישור לא תקין</h1><p>ייתכן שהקישור שונה או שהוחלף בהצעות חדשות. פתחו את הקישור מההתראה האחרונה.</p></div>';\n} else {\n  const PG = DATA.perGuest;\n  if (PG) document.title = 'צריכה לאדם';\n  const byId = {}; DATA.rows.forEach(r => { byId[r.id] = r; });\n  const pending = DATA.rows.filter(r => r.status === 'Pending');\n  const card = r => {\n    const p = r.status === 'Pending';\n    const pg = r.field === 'Usage per Guest';\n    return '<div class=\"row\" data-id=\"' + esc(r.id) + '\">' +\n      '<div class=\"head\"><b>' + esc(r.item) + '</b><span class=\"chg' + (r.changePct < 0 ? ' down' : '') + '\">' + pct(r.changePct) + '</span></div>' +\n      '<div class=\"cmp\"><div><small>היום במערכת</small>' + (pg && r.current == null ? '<span>אין עדיין</span>' : '<span class=\"num\">' + fmt(r, r.current) + '</span> ' + esc(r.unit)) + '</div>' +\n      '<div><small>' + (pg ? 'בפועל לאדם' : 'בפועל ליום') + '</small><span class=\"num\">' + fmt(r, r.measured) + '</span> ' + esc(r.unit) + '</div></div>' +\n      (pg ? '' : '<div class=\"facts\">' + esc(r.days) + ' ימים, ' + esc(r.pairs) + ' זוגות ספירה, התקבלו ' + fmt(r, r.received) + ' ' + esc(r.unit) + '</div>') +\n      (r.note ? '<div class=\"note\">' + esc(r.note).replace(/\\n/g, '<br>') + '</div>' : '') +\n      (p ? '<div class=\"ctl\"><label class=\"check\"><input type=\"checkbox\" data-apply checked>לעדכן</label>' +\n           '<label class=\"val\">ערך חדש' + (pg ? ' (' + esc(r.unit) + ')' : '') + '<input class=\"v num\" inputmode=\"decimal\" data-value value=\"' + esc(inVal(r)) + '\" aria-label=\"ערך חדש ל' + esc(r.item) + '\"></label></div>'\n         : '<span class=\"status' + (r.status === 'Rejected' ? ' rej' : '') + '\">' + (r.status === 'Approved' ? 'עודכן' : 'לא עודכן') + (r.reviewedBy ? ' · ' + esc(r.reviewedBy) : '') + '</span>') +\n      '</div>';\n  };\n  app.innerHTML = '<div class=\"top\"><h1>' + (PG ? 'צריכה לאדם' : 'צריכה יומית') + ': הצעות לעדכון</h1><div class=\"meta\">' + esc(DATA.restaurant) + (DATA.rows[0] ? ' · ' + esc(DATA.rows[0].period.replace('..', ' עד ')) : '') + '</div></div>' +\n    (pending.length ? (PG ? '<div class=\"notice\">צריכה לאדם = כמה נצרך חלקי כמה אנשים היו. איך חושב כל מספר כתוב מתחתיו. מה שמסומן \"לעדכן\" ישנה את הצריכה לאדם בהזמנות הבאות.</div>'\n        : '<div class=\"notice\">הערכים חושבו מספירות ומתעודות משלוח מאושרות. תעודה שלא צולמה מקטינה את המספר. מה שמסומן \"לעדכן\" ישנה את הצריכה היומית בהזמנות הבאות.</div>')\n      : '<div class=\"notice\">כל ההצעות כבר טופלו.</div>') +\n    DATA.rows.map(card).join('');\n\n  if (pending.length) {\n    app.addEventListener('change', e => {\n      if (!e.target.matches('[data-apply]')) return;\n      const row = e.target.closest('.row');\n      row.classList.toggle('off', !e.target.checked);\n      row.querySelector('[data-value]').disabled = !e.target.checked;\n    });\n    const bar = document.getElementById('bar'); bar.hidden = false;\n    const rv = document.getElementById('reviewer');\n    let saved = ''; try { saved = localStorage.getItem('pilot_reviewer') || ''; } catch (e) {}\n    rv.innerHTML = '<option value=\"\">— בחרו —</option>' + DATA.reviewers.map(r => '<option' + (r === saved ? ' selected' : '') + '>' + esc(r) + '</option>').join('');\n    const msg = document.getElementById('msg'); const btn = document.getElementById('save');\n    btn.addEventListener('click', async () => {\n      msg.textContent = '';\n      if (!rv.value) { msg.textContent = 'בחרו מי מאשר.'; rv.focus(); return; }\n      const rows = [...app.querySelectorAll('.row[data-id]')].filter(el => el.querySelector('[data-apply]')).map(el => {\n        const inp = el.querySelector('[data-value]');\n        return { id: el.dataset.id, apply: el.querySelector('[data-apply]').checked, value: inp.value.trim(), inp };\n      });\n      let bad = null;\n      rows.forEach(r => { const n = Number(r.value.replace(',', '.')); const wrong = r.apply && (!r.value || !isFinite(n) || n < 0); r.inp.classList.toggle('bad', wrong); if (wrong && !bad) bad = r.inp; });\n      if (bad) { msg.textContent = 'יש ערך לא תקין.'; bad.focus(); return; }\n      // back to count units (grams -> kg, ml -> liter)\n      const toCount = r => { const f = (byId[r.id] || {}).factor || 1; return f === 1 || !r.apply ? r.value : String(Number(r.value.replace(',', '.')) / f); };\n      try { localStorage.setItem('pilot_reviewer', rv.value); } catch (e) {}\n      btn.disabled = true; msg.textContent = 'שומר…';\n      try {\n        const res = await fetch(location.pathname, { method: 'POST', headers: { 'Content-Type': 'application/json' },\n          body: JSON.stringify({ t: DATA.t, reviewer: rv.value, rows: rows.map(r => ({ id: r.id, apply: r.apply, value: toCount(r) })) }) });\n        const j = await res.json().catch(() => ({ ok: false, error: 'תשובה לא צפויה מהשרת (' + res.status + ').' }));\n        if (!j.ok) throw new Error(j.error || 'שגיאה');\n        msg.textContent = j.message || 'נשמר.';\n        btn.hidden = true; rv.disabled = true;\n        app.querySelectorAll('input').forEach(x => { x.disabled = true; });\n      } catch (err) { msg.textContent = err.message; btn.disabled = false; }\n    });\n  }\n}\n</script>\n</body>\n</html>\n"
+      }
+    },
+    {
+      "id": "1c6010c4-0919-4a0d-a491-0b998143d0a0",
+      "name": "Send Page",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        2016,
+        80
+      ],
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "={{ $json.html }}",
+        "options": {
+          "responseCode": "={{ $('Build Page Data').first().json.ok ? 200 : 404 }}",
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Content-Type",
+                "value": "text/html; charset=utf-8"
+              },
+              {
+                "name": "Cache-Control",
+                "value": "no-store"
+              },
+              {
+                "name": "X-Robots-Tag",
+                "value": "noindex, nofollow"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "801b361d-1d20-4bd1-b6c3-6b845d244479",
+      "name": "Read Action",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        224,
+        496
+      ],
+      "parameters": {
+        "mode": "manual",
+        "includeOtherFields": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "a2",
+              "name": "t",
+              "type": "string",
+              "value": "={{ /^[a-z0-9]{20,40}$/.test(String($json.body?.t ?? '')) ? $json.body.t : '' }}"
+            },
+            {
+              "id": "a4",
+              "name": "reviewer",
+              "type": "string",
+              "value": "={{ String($json.body?.reviewer ?? '').slice(0, 60) }}"
+            },
+            {
+              "id": "a7",
+              "name": "rows",
+              "type": "array",
+              "value": "={{ Array.isArray($json.body?.rows) ? $json.body.rows.slice(0, 200).map(x => ({ id: /^rec[A-Za-z0-9]{14}$/.test(String(x?.id ?? '')) ? x.id : '', apply: x?.apply === true, value: String(x?.value ?? '').slice(0, 20) })) : [] }}"
+            },
+            {
+              "id": "kr",
+              "name": "r",
+              "type": "string",
+              "value": "={{ String($json.params?.r ?? '').toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 40) }}"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "be4f78db-5ef2-4de2-ae8c-ee0ae14e3e1e",
+      "name": "Find Restaurant For Action",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        448,
+        496
+      ],
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "resource": "record",
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_DIRECTORY_BASE_ID",
+          "cachedResultName": "Kitchen Ordering – Directory"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "Restaurants",
+          "cachedResultName": "Restaurants"
+        },
+        "filterByFormula": "=AND({Active}, {Code} = '{{ String($('Read Action').item.json.r ?? '').toLowerCase().replace(/[^a-z0-9-]/g, '') || 'none' }}')",
+        "returnAll": false,
+        "limit": 1,
+        "options": {}
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "16db5667-9b3b-4424-b280-0e001aafed30",
+      "name": "Restaurant Found For Action?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        672,
+        496
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "leftValue": "={{ !!$json.fields?.['Base ID'] }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "f82d01f6-a123-486e-b5b2-3f93cffe5a36",
+      "name": "Get Suggestions For Action",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        896,
+        416
+      ],
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "resource": "record",
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Find Restaurant For Action').first().json.fields?.['Base ID'] || 'none' }}"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ 'Usage Suggestions' }}"
+        },
+        "filterByFormula": "=AND({Token} != '', {Token} = '{{ $('Read Action').first().json.t || 'none' }}')",
+        "returnAll": true,
+        "options": {}
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "b943610c-237d-4dd3-a1cb-f51df31d7a8f",
+      "name": "Get Reviewers For Action",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        1120,
+        416
+      ],
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "resource": "record",
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Find Restaurant For Action').first().json.fields?.['Base ID'] || 'none' }}"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "Staff"
+        },
+        "filterByFormula": "AND({Active}, OR({Role} = 'Admin', {Role} = 'Orderer'))",
+        "returnAll": true,
+        "options": {}
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "938042a5-1cf0-4344-8431-ca16d0becf7d",
+      "name": "Check And Plan Action",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1344,
+        496
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const sel = v => v && typeof v === 'object' ? v.name : (v || '');\n// nodes after \"Restaurant Found For Action?\" do not run for an unknown restaurant\nconst all = n => { try { return $(n).all().map(i => i.json).filter(r => r && r.id); } catch (e) { return []; } };\n\nfunction plan(req, suggestionRecs, staffRecs, now) {\n  const fail = (code, error) => ({ ok: false, code, error, itemUpdates: [], suggestionUpdates: [] });\n  const rows = suggestionRecs.filter(r => req.t && r.fields.Token === req.t);\n  if (!rows.length) return fail(403, 'הקישור לא תקין או שפג תוקפו.');\n  const staff = staffRecs.map(r => r.fields.Name).filter(Boolean);\n  if (!staff.includes(req.reviewer)) return fail(400, 'בחרו מי מאשר.');\n  const byId = {};\n  rows.forEach(r => { byId[r.id] = r; });\n  const sent = req.rows.filter(x => x && byId[x.id]);\n  if (!sent.length) return fail(400, 'אין שורות לשמירה.');\n  if (sent.some(x => sel(byId[x.id].fields.Status) !== 'Pending')) return fail(409, 'ההצעות כבר טופלו. רעננו את הדף.');\n\n  const itemUpdates = []; const suggestionUpdates = [];\n  for (const x of sent) {\n    const f = byId[x.id].fields;\n    const itemId = (f.Item || [])[0];\n    // R5e: the suggestion says which Items field it is for (empty = Daily Usage). Values arrive in count units.\n    const field = sel(f.Field) === 'Usage per Guest' ? 'Usage per Guest' : 'Daily Usage';\n    const base = { id: x.id, 'Reviewed By': req.reviewer, 'Reviewed At': now };\n    if (!x.apply) { suggestionUpdates.push(Object.assign(base, { Status: 'Rejected' })); continue; }\n    const raw = String(x.value ?? '').trim().replace(',', '.');\n    const v = Number(raw);\n    if (!raw || !isFinite(v) || v < 0 || v > 100000) return fail(400, 'ערך לא תקין: ' + (f.Suggestion || 'פריט') + '.');\n    if (!itemId) return fail(400, 'להצעה אין פריט: ' + (f.Suggestion || '') + '.');\n    const dec = field === 'Usage per Guest' ? 100000 : 100;\n    const val = Math.round(v * dec) / dec;\n    itemUpdates.push({ id: itemId, [field]: val });\n    const upd = Object.assign(base, { Status: 'Approved' });\n    if (val !== f.Measured) upd.Note = ((f.Note ? f.Note + '\\n' : '') + 'אושר עם ערך ' + val).trim();\n    suggestionUpdates.push(upd);\n  }\n  const a = itemUpdates.length, r = suggestionUpdates.length - a;\n  return { ok: true, itemUpdates, suggestionUpdates, message: 'נשמר. עודכנו ' + a + ' פריטים' + (r ? ', ' + r + ' הצעות נדחו' : '') + '.' };\n}\n\nconst req = $('Read Action').first().json;\nreturn [{ json: plan(req, all('Get Suggestions For Action'), all('Get Reviewers For Action'), new Date().toISOString()) }];\n"
+      }
+    },
+    {
+      "id": "af0899db-1595-4aa8-854c-15fc5d60a23a",
+      "name": "Action OK?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1568,
+        496
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "leftValue": "={{ $json.ok }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "7a29c7a0-66ec-4d0a-884f-c5d11c809aa6",
+      "name": "Apply",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        1792,
+        400
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "fd01d8c4-6f48-4319-b06c-518586745e68",
+      "name": "Reply Error",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        1792,
+        592
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { ok: false, error: $json.error } }}",
+        "options": {
+          "responseCode": "={{ $json.code || 400 }}",
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Cache-Control",
+                "value": "no-store"
+              },
+              {
+                "name": "X-Robots-Tag",
+                "value": "noindex, nofollow"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "c9f7f505-cf64-488a-ad4f-4c2597939af6",
+      "name": "Item Updates",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1.1,
+      "position": [
+        2016,
+        304
+      ],
+      "parameters": {
+        "fieldToSplitOut": "itemUpdates",
+        "options": {}
+      }
+    },
+    {
+      "id": "d136adb6-5f34-4ac7-8eec-28f87f23a760",
+      "name": "Update Items",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        2240,
+        304
+      ],
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "resource": "record",
+        "operation": "update",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Find Restaurant For Action').first().json.fields?.['Base ID'] || 'none' }}"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "Items"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "matchingColumns": [
+            "id"
+          ],
+          "value": {},
+          "schema": [
+            {
+              "id": "id",
+              "displayName": "id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Daily Usage",
+              "displayName": "Daily Usage",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Usage per Guest",
+              "displayName": "Usage per Guest",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ]
+        },
+        "options": {
+          "typecast": true
+        }
+      }
+    },
+    {
+      "id": "a151185d-2fd1-4016-8297-72dfd8697c83",
+      "name": "Suggestion Updates",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1.1,
+      "position": [
+        2016,
+        496
+      ],
+      "parameters": {
+        "fieldToSplitOut": "suggestionUpdates",
+        "options": {}
+      }
+    },
+    {
+      "id": "2ba51144-e251-4ac4-b026-af914826b49a",
+      "name": "Update Suggestions",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        2240,
+        496
+      ],
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "resource": "record",
+        "operation": "update",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Find Restaurant For Action').first().json.fields?.['Base ID'] || 'none' }}"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ 'Usage Suggestions' }}"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "matchingColumns": [
+            "id"
+          ],
+          "value": {},
+          "schema": [
+            {
+              "id": "id",
+              "displayName": "id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Status",
+              "displayName": "Status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Reviewed By",
+              "displayName": "Reviewed By",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Reviewed At",
+              "displayName": "Reviewed At",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Note",
+              "displayName": "Note",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ]
+        },
+        "options": {
+          "typecast": true
+        }
+      }
+    },
+    {
+      "id": "8daa483a-297c-430c-8e14-4610159f6a66",
+      "name": "Reply Saved",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        2464,
+        496
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { ok: true, message: $('Check And Plan Action').first().json.message } }}",
+        "options": {
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Cache-Control",
+                "value": "no-store"
+              },
+              {
+                "name": "X-Robots-Tag",
+                "value": "noindex, nofollow"
+              }
+            ]
+          }
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "dfc03fe4-d196-414e-932b-5fc587b9e7bc",
+      "name": "Sticky Note aff021e9",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1168,
+        592
+      ],
+      "parameters": {
+        "content": "## R3b – Usage Approval\nGET /webhook/pilot-usage/<code>?t=<token>: דף בטלפון עם הצעות ה-Daily Usage של הריצה (מ-R3a). לכל פריט: היום מול בפועל, \"לעדכן\" (מסומן) וערך שאפשר לשנות.\nPOST מהדף: מסומן → Items.Daily Usage = הערך, ההצעה Approved. לא מסומן → Rejected. הצעה שכבר טופלה → 409.\nקוד מסעדה או טוקן לא מוכרים → \"הקישור לא תקין\". אין נפילה לבסיס אחר.",
+        "color": 4
+      }
+    }
+  ],
+  "connections": {
+    "Open Usage Page": {
+      "main": [
+        [
+          {
+            "node": "Read Link",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Read Action",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Link": {
+      "main": [
+        [
+          {
+            "node": "Find Restaurant",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find Restaurant": {
+      "main": [
+        [
+          {
+            "node": "Restaurant Found?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Restaurant Found?": {
+      "main": [
+        [
+          {
+            "node": "Get Suggestions",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Build Page Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Suggestions": {
+      "main": [
+        [
+          {
+            "node": "Get Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Items": {
+      "main": [
+        [
+          {
+            "node": "Get Reviewers",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Reviewers": {
+      "main": [
+        [
+          {
+            "node": "Build Page Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Page Data": {
+      "main": [
+        [
+          {
+            "node": "Usage Page HTML",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Usage Page HTML": {
+      "main": [
+        [
+          {
+            "node": "Send Page",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Action": {
+      "main": [
+        [
+          {
+            "node": "Find Restaurant For Action",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find Restaurant For Action": {
+      "main": [
+        [
+          {
+            "node": "Restaurant Found For Action?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Restaurant Found For Action?": {
+      "main": [
+        [
+          {
+            "node": "Get Suggestions For Action",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Check And Plan Action",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Suggestions For Action": {
+      "main": [
+        [
+          {
+            "node": "Get Reviewers For Action",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Reviewers For Action": {
+      "main": [
+        [
+          {
+            "node": "Check And Plan Action",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check And Plan Action": {
+      "main": [
+        [
+          {
+            "node": "Action OK?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Action OK?": {
+      "main": [
+        [
+          {
+            "node": "Apply",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Reply Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Apply": {
+      "main": [
+        [
+          {
+            "node": "Item Updates",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Suggestion Updates",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Item Updates": {
+      "main": [
+        [
+          {
+            "node": "Update Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Suggestion Updates": {
+      "main": [
+        [
+          {
+            "node": "Update Suggestions",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update Suggestions": {
+      "main": [
+        [
+          {
+            "node": "Reply Saved",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Jerusalem"
+  },
+  "pinData": {}
+}

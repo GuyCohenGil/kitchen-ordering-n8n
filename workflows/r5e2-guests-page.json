@@ -1,0 +1,1342 @@
+{
+  "name": "R5e2 - Guests Page",
+  "nodes": [
+    {
+      "id": "9e3f7606-4455-4f62-908c-b829ece20ede",
+      "name": "Guests Page",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.2,
+      "position": [
+        0,
+        200
+      ],
+      "parameters": {
+        "multipleMethods": true,
+        "httpMethod": [
+          "GET",
+          "POST"
+        ],
+        "path": "pilot-events/:r",
+        "responseMode": "responseNode",
+        "options": {
+          "ignoreBots": true
+        }
+      }
+    },
+    {
+      "id": "66b9c9f2-0c56-48d2-b370-7b3d2547b1cd",
+      "name": "Read Request",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        224,
+        200
+      ],
+      "parameters": {
+        "mode": "manual",
+        "includeOtherFields": false,
+        "options": {},
+        "assignments": {
+          "assignments": [
+            {
+              "id": "q1",
+              "name": "r",
+              "type": "string",
+              "value": "={{ String($json.params?.r ?? '').toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 40) }}"
+            },
+            {
+              "id": "q2",
+              "name": "t",
+              "type": "string",
+              "value": "={{ (v => /^[a-z0-9]{20,40}$/.test(v) ? v : '')(String($json.body?.t ?? $json.query?.t ?? '')) }}"
+            },
+            {
+              "id": "q3",
+              "name": "isPost",
+              "type": "boolean",
+              "value": "={{ !!($json.body && typeof $json.body === 'object' && $json.body.action) }}"
+            },
+            {
+              "id": "q4",
+              "name": "action",
+              "type": "string",
+              "value": "={{ ['save', 'addEvent'].includes($json.body?.action) ? $json.body.action : '' }}"
+            },
+            {
+              "id": "q5",
+              "name": "reviewer",
+              "type": "string",
+              "value": "={{ String($json.body?.reviewer ?? '').slice(0, 60) }}"
+            },
+            {
+              "id": "q6",
+              "name": "rows",
+              "type": "array",
+              "value": "={{ Array.isArray($json.body?.rows) ? $json.body.rows.slice(0, 60).filter(x => x && /^rec[A-Za-z0-9]{14}$/.test(String(x.id))).map(x => Object.assign({ id: x.id }, 'expected' in x ? { expected: String(x.expected ?? '').slice(0, 8) } : {}, 'actual' in x ? { actual: String(x.actual ?? '').slice(0, 8) } : {})) : [] }}"
+            },
+            {
+              "id": "q7",
+              "name": "event",
+              "type": "object",
+              "value": "={{ $json.body?.event && typeof $json.body.event === 'object' ? { date: String($json.body.event.date ?? '').slice(0, 10), time: String($json.body.event.time ?? '').slice(0, 5), title: String($json.body.event.title ?? '').slice(0, 120), guests: String($json.body.event.guests ?? '').slice(0, 8) } : {} }}"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "286bed80-764f-43d9-91be-33060e1ae5f0",
+      "name": "Find Restaurant",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        448,
+        200
+      ],
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "resource": "record",
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_DIRECTORY_BASE_ID"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "Restaurants"
+        },
+        "filterByFormula": "=AND({Active}, {Base ID} != '', {Code} = '{{ $('Read Request').first().json.r || 'none' }}')",
+        "limit": 1,
+        "returnAll": false,
+        "options": {}
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "d15a373d-9b0c-4010-a2cd-f6c355f8ae20",
+      "name": "Known Link?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        672,
+        200
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "leftValue": "={{ !!$json.fields?.['Base ID'] && !!$('Read Request').first().json.t }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "3eaee666-ab6f-431b-afed-a1265941bd9f",
+      "name": "Get Settings",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        896,
+        100
+      ],
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "resource": "record",
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Find Restaurant').first().json.fields['Base ID'] }}"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "Settings"
+        },
+        "limit": 1,
+        "returnAll": false,
+        "options": {}
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "7798f6d7-7194-47ca-87e0-19d791871670",
+      "name": "Token OK?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1120,
+        100
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "leftValue": "={{ !!$json.fields?.['Guests Token'] && $json.fields['Guests Token'] === $('Read Request').first().json.t }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "2f8be5c4-e3bc-4616-a59d-0a7d68197a4d",
+      "name": "Get Events",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        1344,
+        0
+      ],
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "resource": "record",
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Find Restaurant').first().json.fields['Base ID'] }}"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "Events"
+        },
+        "filterByFormula": "=AND(IS_AFTER({Date}, DATEADD('{{ $now.setZone('Asia/Jerusalem').toISODate() }}', -9, 'days')), IS_BEFORE({Date}, DATEADD('{{ $now.setZone('Asia/Jerusalem').toISODate() }}', 14, 'days')))",
+        "returnAll": true,
+        "options": {}
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "541709a8-a691-4623-9c64-e34c08bdd8a8",
+      "name": "Get Staff",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        1568,
+        0
+      ],
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "resource": "record",
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Find Restaurant').first().json.fields['Base ID'] }}"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "Staff"
+        },
+        "filterByFormula": "AND({Active}, OR({Role} = 'Chef', {Role} = 'Orderer', {Role} = 'Admin'))",
+        "returnAll": true,
+        "options": {}
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "8dd3e978-22b1-41f4-91f4-a063d0c7b352",
+      "name": "Page Or Action",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1792,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "// R5e2 – guests page and its actions. Logic from events_core.js (test_events.js) + glue (test_r5e2.js).\nconst DEFAULTS = {\n  defaultGuestsPct: 60,     // show without an estimate: % of Venue Capacity (Settings.Default Guests %)\n  minGuestsForSuggestion: 300,\n  minIntervalsForSuggestion: 3,\n  suggestChangePct: 15,\n  pastYearGraceDays: 30,    // \"23.11\" seen in December is still this year if within 30 days back\n};\n\nfunction addDays(isoDate, n) {\n  const d = new Date(isoDate + 'T00:00:00Z');\n  d.setUTCDate(d.getUTCDate() + n);\n  return d.toISOString().slice(0, 10);\n}\n\nfunction daysBetween(a, b) { return Math.round((new Date(b + 'T00:00:00Z') - new Date(a + 'T00:00:00Z')) / 86400000); }\n\nfunction isCount(v) {\n  return v !== null && v !== undefined && v !== '' && Number.isFinite(Number(v)) && Number(v) >= 0;\n}\n\n// settings: {venueCapacity, defaultGuestsPct}\n// Guests used for planning one event: actual (past) > expected > sold out = capacity > default % of capacity.\nfunction eventGuests(ev, settings, opts) {\n  const o = Object.assign({}, DEFAULTS, opts || {}, settings || {});\n  if (ev.siteStatus === 'Removed' || ev.cancelled) return { guests: 0, basis: 'removed' };\n  if (isCount(ev.actualGuests)) return { guests: Number(ev.actualGuests), basis: 'actual' };\n  if (isCount(ev.expectedGuests)) return { guests: Number(ev.expectedGuests), basis: 'expected' };\n  const cap = Number(o.venueCapacity) || 0;\n  if (ev.siteStatus === 'Sold Out' && cap) return { guests: cap, basis: 'sold out', assumed: true };\n  if (cap) return { guests: Math.round(cap * o.defaultGuestsPct / 100), basis: 'default', assumed: true };\n  return { guests: 0, basis: 'unknown', assumed: true };\n}\n\n// Which events the chef is asked about: upcoming in [today, today+aheadDays], and past [today-backDays, today) for actuals.\nfunction pageEvents(events, today, aheadDays, backDays) {\n  const ahead = (events || []).filter(e => e.siteStatus !== 'Removed' && e.date >= today && daysBetween(today, e.date) <= aheadDays);\n  const back = (events || []).filter(e => e.siteStatus !== 'Removed' && e.date < today && daysBetween(e.date, today) <= backDays);\n  const sort = (a, b) => (a.date + (a.time || '')).localeCompare(b.date + (b.time || ''));\n  return { upcoming: ahead.sort(sort), past: back.sort(sort), missing: ahead.filter(e => !isCount(e.expectedGuests)).length };\n}\n\n// R5e2 glue: guests page data, page actions and the weekly message. Pasted after events_core (pageEvents, eventGuests).\nconst sn = v => (v && typeof v === 'object' && !Array.isArray(v)) ? v.name : (v || '');\nconst eh = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\nconst DAY_HE = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת'];\nconst AHEAD_DAYS = 10, BACK_DAYS = 7, REMIND_DAYS = 3;\nconst REVIEWER_ROLES = ['Chef', 'Orderer', 'Admin'];\n// Weeks are Sunday-Saturday. The page always reaches the end of next week, so next week's forecast can be\n// filled at the weekend: Sunday = 13 days ahead, Wednesday-Saturday = 10.\nfunction aheadDays(today) { return Math.max(AHEAD_DAYS, 13 - new Date(today + 'T12:00:00Z').getUTCDay()); }\nfunction weekStart(d) { return addDays(d, -new Date(d + 'T12:00:00Z').getUTCDay()); }\nfunction weekOf(date, today) { const w = daysBetween(weekStart(today), weekStart(date)) / 7; return w <= 0 ? 'this' : w === 1 ? 'next' : 'later'; }\nfunction nextWeek(today) { const from = addDays(weekStart(today), 7); return { from, to: addDays(from, 6) }; }\n// Venue Capacity = the most people a show can have (full house + 5%). More is a typo.\nfunction overCapacity(v, settings) { const max = Number(settings['Venue Capacity']) || 0; return max > 0 && v != null && v > max ? max : 0; }\n\nfunction toEvent(r) {\n  const f = r.fields || {};\n  return { id: r.id, date: String(f.Date || '').slice(0, 10), time: f.Time || '', title: f.Title || f.Event || '', siteStatus: sn(f['Site Status']),\n    source: sn(f.Source) || 'Site', expectedGuests: f['Expected Guests'], actualGuests: f['Actual Guests'], url: f.URL || '' };\n}\nfunction guestSettings(settings) {\n  const s = { venueCapacity: Number(settings['Venue Capacity']) || 0 };\n  if (Number(settings['Default Guests %']) > 0) s.defaultGuestsPct = Number(settings['Default Guests %']);\n  return s;\n}\nfunction ddmm(d) { return d.slice(8, 10) + '/' + d.slice(5, 7); }\nfunction dayName(d) { return DAY_HE[new Date(d + 'T12:00:00Z').getUTCDay()]; }\nfunction staffNames(staffRecs) {\n  return staffRecs.filter(r => r.fields && r.fields.Name && r.fields.Active === true && REVIEWER_ROLES.includes(sn(r.fields.Role))).map(r => r.fields.Name);\n}\n// What the system will assume when the chef leaves the field empty (shown as a placeholder).\nfunction assumption(ev, gs) {\n  const g = eventGuests(Object.assign({}, ev, { expectedGuests: null, actualGuests: null }), gs);\n  if (g.basis === 'sold out') return 'אזלו הכרטיסים: ' + g.guests;\n  if (g.basis === 'default') return 'ברירת מחדל: ' + g.guests;\n  return 'אין קיבולת מוגדרת';\n}\n\nfunction pageData(link, settings, eventRecs, staffRecs, today) {\n  const gs = guestSettings(settings);\n  const p = pageEvents(eventRecs.map(toEvent).filter(e => e.date), today, aheadDays(today), BACK_DAYS);\n  const row = e => ({ id: e.id, date: e.date, ddmm: ddmm(e.date), day: dayName(e.date), time: e.time, title: e.title, siteStatus: e.siteStatus, source: e.source });\n  const nw = nextWeek(today);\n  return {\n    ok: true, r: link.r, t: link.t, today, businessName: settings['Business Name'] || '', reviewers: staffNames(staffRecs),\n    capacity: gs.venueCapacity || null, nextWeek: ddmm(nw.from) + '–' + ddmm(nw.to),\n    upcoming: p.upcoming.map(e => Object.assign(row(e), { week: weekOf(e.date, today), expected: isCount(e.expectedGuests) ? Number(e.expectedGuests) : null, placeholder: assumption(e, gs) })),\n    past: p.past.map(e => Object.assign(row(e), { actual: isCount(e.actualGuests) ? Number(e.actualGuests) : null, expected: isCount(e.expectedGuests) ? Number(e.expectedGuests) : null })),\n    missing: p.missing,\n  };\n}\n\nconst intOrNull = v => (v === '' || v === null || v === undefined) ? null : (/^\\d{1,5}$/.test(String(v).trim()) ? Number(String(v).trim()) : NaN);\n\n// req: {action: 'save'|'addEvent', reviewer, rows:[{id, expected, actual}], event:{date, time, title, guests}}\nfunction planAction(req, settings, eventRecs, staffRecs, nowIso, today) {\n  const fail = (code, error) => ({ ok: false, code, error });\n  if (!staffNames(staffRecs).includes(req.reviewer)) return fail(400, 'בחרו מי ממלא.');\n  const stamp = { 'Updated By': req.reviewer, 'Updated At': nowIso };\n  const byId = {}; for (const r of eventRecs) byId[r.id] = toEvent(r);\n  if (req.action === 'save') {\n    const updates = [];\n    for (const row of req.rows || []) {\n      const e = byId[row.id];\n      if (!e) return fail(400, 'הופעה לא מוכרת. רעננו את הדף.');\n      const f = {};\n      if ('expected' in row) {\n        const v = intOrNull(row.expected);\n        if (Number.isNaN(v)) return fail(400, 'כמות לא תקינה: ' + e.title);\n        if (overCapacity(v, settings)) return fail(400, 'יותר מהקיבולת (' + overCapacity(v, settings) + '): ' + e.title);\n        if (e.date < today) return fail(400, 'ההופעה כבר עברה, מלאו כמות בפועל: ' + e.title);\n        if (v !== (isCount(e.expectedGuests) ? Number(e.expectedGuests) : null)) f['Expected Guests'] = v;\n      }\n      if ('actual' in row) {\n        const v = intOrNull(row.actual);\n        if (Number.isNaN(v)) return fail(400, 'כמות לא תקינה: ' + e.title);\n        if (overCapacity(v, settings)) return fail(400, 'יותר מהקיבולת (' + overCapacity(v, settings) + '): ' + e.title);\n        if (e.date >= today) return fail(400, 'ההופעה עוד לא הייתה: ' + e.title);\n        if (v !== (isCount(e.actualGuests) ? Number(e.actualGuests) : null)) f['Actual Guests'] = v;\n      }\n      if (Object.keys(f).length) updates.push(Object.assign({ id: e.id }, f, stamp));\n    }\n    if (!updates.length) return { ok: true, eventUpdates: [], eventCreates: [], message: 'אין שינויים.' };\n    return { ok: true, eventUpdates: updates, eventCreates: [], message: 'נשמר (' + updates.length + ' הופעות).' };\n  }\n  if (req.action === 'addEvent') {\n    const ev = req.event || {};\n    const date = String(ev.date || '');\n    if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(date) || isNaN(Date.parse(date + 'T00:00:00Z'))) return fail(400, 'תאריך לא תקין.');\n    const days = Math.round((Date.parse(date + 'T00:00:00Z') - Date.parse(today + 'T00:00:00Z')) / 86400000);\n    if (days < -BACK_DAYS || days > 60) return fail(400, 'אפשר להוסיף אירוע מ-7 ימים אחורה עד 60 ימים קדימה.');\n    const time = String(ev.time || '');\n    if (time && !/^([01]\\d|2[0-3]):[0-5]\\d$/.test(time)) return fail(400, 'שעה לא תקינה.');\n    const title = String(ev.title || '').replace(/\\s+/g, ' ').trim();\n    if (!title || title.length > 80) return fail(400, 'שם האירוע חסר או ארוך מדי.');\n    const guests = intOrNull(ev.guests);\n    if (guests === null || Number.isNaN(guests)) return fail(400, 'כמה אנשים? חובה במספר.');\n    if (overCapacity(guests, settings)) return fail(400, 'יותר מהקיבולת (' + overCapacity(guests, settings) + ').');\n    const fields = { Event: ddmm(date) + (time ? ' ' + time : '') + ' ' + title, Date: date, Time: time, Title: title, Source: 'Manual' };\n    fields[days < 0 ? 'Actual Guests' : 'Expected Guests'] = guests;\n    return { ok: true, eventUpdates: [], eventCreates: [Object.assign(fields, stamp)], message: 'האירוע נוסף.' };\n  }\n  return fail(400, 'פעולה לא מוכרת.');\n}\n\n// kind: 'forecast' (Friday: next week, only if it has shows), 'weekly' (Sunday, always)\n// or 'reminder' (Monday, only if a show in the next 3 days has no expected guests)\nfunction weeklyMessage(kind, restaurantName, today, eventRecs, settings, link) {\n  const p = pageEvents(eventRecs.map(toEvent).filter(e => e.date), today, aheadDays(today), BACK_DAYS);\n  const line = e => '• ' + ddmm(e.date) + ' ' + eh(dayName(e.date)) + (e.time ? ' ' + e.time : '') + ' ' + eh(e.title);\n  const a = link ? '\\n\\n<a href=\"' + eh(link) + '\">לעדכון כמות האנשים</a>' : '';\n  if (kind === 'forecast') {\n    const nw = nextWeek(today);\n    const next = p.upcoming.filter(e => e.date >= nw.from && e.date <= nw.to);\n    if (!next.length) return { send: false, text: '' };\n    const miss = next.filter(e => !isCount(e.expectedGuests)).length;\n    return { send: true, text: '<b>תחזית לשבוע הבא (' + ddmm(nw.from) + '–' + ddmm(nw.to) + ') – ' + eh(restaurantName) + '</b>\\n' +\n      next.length + ' הופעות, ' + (miss ? miss + ' בלי כמות צפויה' : 'לכולן יש כמות') + '. ההזמנות של תחילת השבוע מחושבות לפי מה שממולא עכשיו.\\n' +\n      next.map(e => line(e) + ': ' + (isCount(e.expectedGuests) ? Number(e.expectedGuests) : 'חסר')).join('\\n') + a };\n  }\n  if (kind === 'reminder') {\n    const soon = p.upcoming.filter(e => !isCount(e.expectedGuests) && daysBetween(today, e.date) <= REMIND_DAYS);\n    if (!soon.length) return { send: false, text: '' };\n    return { send: true, text: '<b>תזכורת: הופעות בלי כמות צפויה – ' + eh(restaurantName) + '</b>\\n' + soon.map(line).join('\\n') +\n      '\\nבלי כמות, ההזמנה מחושבת לפי ההנחה (אזלו = קיבולת, אחרת ברירת מחדל).' + a };\n  }\n  const head = '<b>הופעות – ' + eh(restaurantName) + '</b>\\n';\n  const up = p.upcoming.length\n    ? 'הופעות השבוע ובשבוע הבא (' + p.upcoming.length + ', ' + p.missing + ' בלי כמות צפויה):\\n' +\n      p.upcoming.map(e => line(e) + ': ' + (isCount(e.expectedGuests) ? Number(e.expectedGuests) : 'חסר')).join('\\n')\n    : 'אין הופעות השבוע ובשבוע הבא.';\n  const pastMissing = p.past.filter(e => !isCount(e.actualGuests)).length;\n  const back = pastMissing ? '\\n\\nשבוע שעבר: ' + pastMissing + ' הופעות בלי כמות בפועל.' : '';\n  return { send: true, text: head + up + back + a };\n}\n\nconst req = $('Read Request').first().json;\nconst all = n => $(n).all().map(i => i.json).filter(r => r && r.id);\nconst settings = $('Get Settings').first().json.fields || {};\nconst today = $now.setZone('Asia/Jerusalem').toISODate();\nif (req.isPost) {\n  const plan = planAction(req, settings, all('Get Events'), all('Get Staff'), new Date().toISOString(), today);\n  return [{ json: Object.assign({ isPost: true }, plan) }];\n}\nconst data = pageData({ r: req.r, t: req.t }, settings, all('Get Events'), all('Get Staff'), today);\nreturn [{ json: { isPost: false, ok: true, dataJson: JSON.stringify(data).replace(/</g, '\\\\u003c') } }];\n"
+      }
+    },
+    {
+      "id": "0a4da939-b9c9-42bc-8eb3-f3e28bcf6dd1",
+      "name": "Reply Forbidden",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        1344,
+        400
+      ],
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "<!doctype html><html lang=\"he\" dir=\"rtl\"><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title>הקישור לא תקין</title><body style=\"font-family:Arial,sans-serif;padding:24px\">הקישור לא תקין. בקשו קישור חדש לדף ההופעות.</body></html>",
+        "options": {
+          "responseCode": 403,
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Content-Type",
+                "value": "text/html; charset=utf-8"
+              },
+              {
+                "name": "Cache-Control",
+                "value": "no-store"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "8fc51448-c513-4c67-852b-dd748848703e",
+      "name": "Is Action?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2016,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "leftValue": "={{ $json.isPost }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "20c7cd78-6d95-4e8c-a61a-31c1a4f6a64e",
+      "name": "Action OK?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2240,
+        -200
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "leftValue": "={{ $json.ok }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "fcbcd436-9c95-4558-95e8-144325cfc018",
+      "name": "Apply",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        2464,
+        -300
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "84c8ba1b-d212-4d82-a54f-6546d190b112",
+      "name": "Reply Error",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        2464,
+        -100
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { ok: false, error: $json.error } }}",
+        "options": {
+          "responseCode": "={{ $json.code || 400 }}",
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Cache-Control",
+                "value": "no-store"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "03d01c7b-0200-45c7-adac-68ca741b5020",
+      "name": "Page HTML",
+      "type": "n8n-nodes-base.html",
+      "typeVersion": 1.2,
+      "position": [
+        2240,
+        200
+      ],
+      "parameters": {
+        "operation": "generateHtmlTemplate",
+        "html": "=<!doctype html>\n<html lang=\"he\" dir=\"rtl\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1, viewport-fit=cover\">\n<meta name=\"robots\" content=\"noindex, nofollow\">\n<meta name=\"referrer\" content=\"no-referrer\">\n<title>כמה אנשים בהופעות</title>\n<link rel=\"preconnect\" href=\"https://fonts.googleapis.com\">\n<link rel=\"stylesheet\" href=\"https://fonts.googleapis.com/css2?family=Heebo:wght@700;800&family=Assistant:wght@400;600;700&display=swap\">\n<style>[hidden]{display:none!important}\n:root{--navy:#0B2153;--teal:#04858D;--teal-dark:#037A82;--coral:#F26B4F;--bg:#F7F5F2;--surface:#FFFFFF;--line:#E3E1DC;--ink:#0B2153;--muted:#5A6478;--chip:#E8F3F3;--warn-bg:#FDF0EC;--warn-ink:#9A3A24;--ok-bg:#E6F4EF;--ok-ink:#1E6B4F;--display:\"Heebo\",\"Arial\",sans-serif;--body:\"Assistant\",\"Arial\",sans-serif}\n@media (prefers-color-scheme:dark){:root:not([data-theme=\"light\"]){--bg:#0A1327;--surface:#111D38;--line:#23304F;--ink:#EEF1F7;--muted:#A3ADC2;--chip:#0F2E3A;--warn-bg:#3A1F19;--warn-ink:#F6B7A6;--ok-bg:#12352B;--ok-ink:#9FE0C5;--teal-dark:#2BB3BB;color-scheme:dark}}\n:root[data-theme=\"dark\"]{--bg:#0A1327;--surface:#111D38;--line:#23304F;--ink:#EEF1F7;--muted:#A3ADC2;--chip:#0F2E3A;--warn-bg:#3A1F19;--warn-ink:#F6B7A6;--ok-bg:#12352B;--ok-ink:#9FE0C5;--teal-dark:#2BB3BB;color-scheme:dark}\n*{box-sizing:border-box}\nbody{margin:0;background:var(--bg);color:var(--ink);font-family:var(--body);font-size:17px;line-height:1.5}\n.wrap{max-width:560px;margin:0 auto;padding:12px max(16px,env(safe-area-inset-left,0px)) 140px}\nh1,h2{font-family:var(--display);margin:0;text-wrap:balance}\nh1{font-size:22px;font-weight:800} h2{font-size:18px;font-weight:700;margin:20px 0 8px}\nbutton,input,select{font:inherit;color:inherit}\n:is(button,a,select,input):focus-visible{outline:3px solid var(--coral);outline-offset:2px}\n.top{display:grid;gap:8px;padding-block:6px 4px}\n.sub{color:var(--muted);font-size:14px}\nlabel{display:grid;gap:4px;font-size:14px;color:var(--muted);font-weight:600}\ninput,select{width:100%;min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:8px 10px;font-size:17px;color:var(--ink)}\ninput.num{font-variant-numeric:tabular-nums;text-align:start}\ninput::placeholder{color:var(--muted);opacity:.85;font-size:14px}\n.ev{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 14px;display:grid;grid-template-columns:1fr 156px;gap:6px 12px;align-items:center;margin-bottom:8px}\n.ev .when{font-size:14px;color:var(--muted);font-variant-numeric:tabular-nums}\n.ev b{display:block;font-size:16px;line-height:1.3}\n.ev input{min-height:44px}\n.chip{display:inline-block;font-size:12px;font-weight:700;padding:0 8px;border-radius:999px;background:var(--chip);color:var(--ink);margin-inline-start:6px}\n.chip.warn{background:var(--warn-bg);color:var(--warn-ink)}\n.empty{color:var(--muted);padding:12px 2px}\n.card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px 14px;display:grid;gap:10px}\n.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}\n.btn{min-height:48px;border-radius:12px;border:1px solid var(--line);background:var(--surface);font-weight:700;font-size:17px;cursor:pointer;width:100%}\n.btn.primary{background:var(--teal-dark);border-color:var(--teal-dark);color:#fff}\n.btn:disabled{opacity:.55;cursor:default}\n.bar{position:fixed;inset-inline:0;bottom:0;background:var(--surface);border-top:1px solid var(--line);padding:10px max(16px,env(safe-area-inset-left,0px)) calc(10px + env(safe-area-inset-bottom,0px))}\n.bar .in{max-width:560px;margin:0 auto;display:grid;gap:8px}\n#msg{font-size:15px;min-height:1em}\n#msg.err{color:var(--warn-ink)} #msg.good{color:var(--ok-ink)}\n</style>\n</head>\n<body>\n<main class=\"wrap\" id=\"app\"></main>\n<div class=\"bar\" id=\"bar\" hidden><div class=\"in\">\n  <button class=\"btn primary\" id=\"save\" type=\"button\">שמירה</button>\n  <div id=\"msg\" role=\"status\" aria-live=\"polite\"></div>\n</div></div>\n<script>\nconst DATA = {{ $json.dataJson }};\nconst STATUS_HE = { 'Sold Out': 'אזלו הכרטיסים', 'Unavailable': 'לא זמין', 'Removed': 'ירד מהאתר' };\nconst esc = s => String(s == null ? '' : s).replace(/[&<>\"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '\"': '&quot;', \"'\": '&#39;' }[c]));\nconst app = document.getElementById('app');\nconst msg = document.getElementById('msg');\nconst say = (text, kind) => { msg.textContent = text; msg.className = kind || ''; };\n\nfunction evRow(e, field) {\n  const chip = e.source === 'Manual' ? '<span class=\"chip\">פרטי</span>' : (STATUS_HE[e.siteStatus] ? '<span class=\"chip' + (e.siteStatus === 'Sold Out' ? ' warn' : '') + '\">' + esc(STATUS_HE[e.siteStatus]) + '</span>' : '');\n  const value = field === 'expected' ? e.expected : (e.actual != null ? e.actual : e.expected);\n  const label = field === 'expected' ? 'כמה אנשים צפויים' : 'כמה היו בפועל';\n  // past show with no actual yet: the expected value is prefilled and saving confirms it as actual\n  const pre = field === 'actual' && e.actual == null && e.expected != null;\n  return '<div class=\"ev\" data-id=\"' + esc(e.id) + '\" data-f=\"' + field + '\"' + (pre ? ' data-pre=\"1\"' : '') + '>' +\n    '<div><span class=\"when\">' + esc(e.ddmm) + ' · ' + esc(e.day) + (e.time ? ' · ' + esc(e.time) : '') + '</span><b>' + esc(e.title) + chip + '</b></div>' +\n    '<label>' + label + '<input class=\"num\" type=\"number\" inputmode=\"numeric\" min=\"0\"' + (DATA.capacity ? ' max=\"' + esc(DATA.capacity) + '\"' : '') + ' step=\"1\" value=\"' + (value == null ? '' : esc(value)) + '\"' +\n    (field === 'expected' ? ' placeholder=\"' + esc(e.placeholder || '') + '\"' : '') + ' aria-label=\"' + esc(label + ': ' + e.title) + '\"></label></div>';\n}\n\nif (!DATA.ok) {\n  app.innerHTML = '<div class=\"top\"><h1>הקישור לא תקין</h1></div>';\n} else {\n  const ahead = DATA.upcoming.length;\n  // weeks are Sunday-Saturday; next week is always on the page so its forecast can be filled at the weekend\n  const week = (w, head, emptyText) => { const l = DATA.upcoming.filter(e => e.week === w); return l.length || emptyText ? '<h2>' + head + '</h2>' + (l.length ? l.map(e => evRow(e, 'expected')).join('') : '<div class=\"empty\">' + emptyText + '</div>') : ''; };\n  app.innerHTML =\n    '<div class=\"top\"><h1>כמה אנשים בהופעות</h1>' +\n    '<div class=\"sub\">' + esc(DATA.businessName) + (DATA.capacity ? ' · קיבולת ' + esc(DATA.capacity) : '') + '. כמות ריקה = ההנחה שבשדה. אפשר לעדכן בכל רגע, ההזמנה לוקחת את הערך האחרון.</div>' +\n    '<label>מי ממלא<select id=\"who\"><option value=\"\">— בחרו —</option>' + DATA.reviewers.map(r => '<option>' + esc(r) + '</option>').join('') + '</select></label></div>' +\n    (DATA.missing ? '<div class=\"sub\">' + DATA.missing + ' הופעות קרובות בלי כמות צפויה.</div>' : '') +\n    week('this', 'השבוע', ahead ? '' : 'אין הופעות השבוע.') +\n    week('next', 'שבוע הבא · ' + esc(DATA.nextWeek), 'אין הופעות בשבוע הבא.') +\n    week('later', 'אחר כך', '') +\n    '<h2>שבוע שעבר</h2>' +\n    (DATA.past.length ? DATA.past.map(e => evRow(e, 'actual')).join('') : '<div class=\"empty\">אין הופעות בשבוע שעבר.</div>') +\n    '<h2>הוספת אירוע</h2><div class=\"card\" id=\"add\">' +\n    '<label>שם<input id=\"aTitle\" maxlength=\"80\" placeholder=\"למשל אירוע פרטי\"></label>' +\n    '<div class=\"grid2\"><label>תאריך<input id=\"aDate\" type=\"date\"></label><label>שעה<input id=\"aTime\" type=\"time\"></label></div>' +\n    '<label>כמה אנשים<input id=\"aGuests\" class=\"num\" type=\"number\" inputmode=\"numeric\" min=\"0\" step=\"1\"></label>' +\n    '<button class=\"btn\" id=\"addBtn\" type=\"button\">הוספת האירוע</button></div>';\n  document.getElementById('bar').hidden = false;\n  const who = document.getElementById('who');\n  try { const s = localStorage.getItem('pilot_reviewer'); if (s && DATA.reviewers.includes(s)) who.value = s; } catch (e) {}\n  const initial = {};\n  document.querySelectorAll('.ev').forEach(el => { initial[el.dataset.id + '|' + el.dataset.f] = el.dataset.pre ? '' : el.querySelector('input').value; });\n\n  async function post(body, btn) {\n    if (!who.value) { say('בחרו מי ממלא.', 'err'); who.focus(); return null; }\n    try { localStorage.setItem('pilot_reviewer', who.value); } catch (e) {}\n    btn.disabled = true; say('שומר…');\n    try {\n      const r = await fetch(location.pathname, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({ t: DATA.t, reviewer: who.value }, body)) });\n      const j = await r.json().catch(() => ({ ok: false, error: 'תשובה לא צפויה מהשרת (' + r.status + ').' }));\n      if (!j.ok) throw new Error(j.error || 'שגיאה');\n      say(j.message || 'נשמר.', 'good');\n      return j;\n    } catch (err) { say(err.message, 'err'); return null; }\n    finally { btn.disabled = false; }\n  }\n  document.getElementById('save').addEventListener('click', async e => {\n    const rows = [];\n    document.querySelectorAll('.ev').forEach(el => {\n      const k = el.dataset.id + '|' + el.dataset.f, v = el.querySelector('input').value;\n      if (v !== initial[k]) rows.push({ id: el.dataset.id, [el.dataset.f]: v });\n    });\n    if (!rows.length) { say('אין שינויים לשמור.'); return; }\n    const j = await post({ action: 'save', rows }, e.currentTarget);\n    if (j) rows.forEach(r => { const f = 'expected' in r ? 'expected' : 'actual'; initial[r.id + '|' + f] = r[f]; });\n  });\n  document.getElementById('addBtn').addEventListener('click', async e => {\n    const ev = { title: document.getElementById('aTitle').value, date: document.getElementById('aDate').value, time: document.getElementById('aTime').value, guests: document.getElementById('aGuests').value };\n    const j = await post({ action: 'addEvent', event: ev }, e.currentTarget);\n    if (j) { say((j.message || 'נוסף.') + ' טוען מחדש…', 'good'); setTimeout(() => location.reload(), 900); }\n  });\n}\n</script>\n</body>\n</html>\n"
+      }
+    },
+    {
+      "id": "7f41fd94-92a2-4e69-b113-f58d0ee44a2c",
+      "name": "Send Page",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        2464,
+        200
+      ],
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "={{ $json.html }}",
+        "options": {
+          "responseCode": 200,
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Content-Type",
+                "value": "text/html; charset=utf-8"
+              },
+              {
+                "name": "Cache-Control",
+                "value": "no-store"
+              },
+              {
+                "name": "X-Robots-Tag",
+                "value": "noindex, nofollow"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "6bc9042e-1251-47f2-9f42-0e01f9dffba3",
+      "name": "Event Updates",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1.1,
+      "position": [
+        2688,
+        -500
+      ],
+      "parameters": {
+        "fieldToSplitOut": "eventUpdates",
+        "options": {}
+      }
+    },
+    {
+      "id": "594af63c-b665-49ba-80f4-4cd95ab27d93",
+      "name": "Update Events",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        2912,
+        -500
+      ],
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "resource": "record",
+        "operation": "update",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Find Restaurant').first().json.fields['Base ID'] }}"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "Events"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [
+            "id"
+          ],
+          "schema": []
+        },
+        "options": {
+          "typecast": true
+        }
+      }
+    },
+    {
+      "id": "7613154d-7a0e-44ef-b159-b415c1bfc11d",
+      "name": "New Event",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1.1,
+      "position": [
+        2688,
+        -300
+      ],
+      "parameters": {
+        "fieldToSplitOut": "eventCreates",
+        "options": {}
+      }
+    },
+    {
+      "id": "4d0a9b0f-89eb-4a74-ac93-ce0ec04603e5",
+      "name": "Create Event",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        2912,
+        -300
+      ],
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "resource": "record",
+        "operation": "create",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Find Restaurant').first().json.fields['Base ID'] }}"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "Events"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [],
+          "schema": []
+        },
+        "options": {
+          "typecast": true
+        }
+      }
+    },
+    {
+      "id": "1a3ab192-9dae-49b1-bcc6-563ac9671fae",
+      "name": "Reply Saved",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        2688,
+        -100
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { ok: true, message: $('Page Or Action').first().json.message } }}",
+        "options": {
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Cache-Control",
+                "value": "no-store"
+              }
+            ]
+          }
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "a651263a-697f-41e4-9511-8a425408f425",
+      "name": "Sunday 10:00",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        700
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "weeks",
+              "weeksInterval": 1,
+              "triggerAtDay": [
+                0
+              ],
+              "triggerAtHour": 10,
+              "triggerAtMinute": 0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "53973eed-1fce-4489-b014-76000d6d31de",
+      "name": "Weekly Kind",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        224,
+        700
+      ],
+      "parameters": {
+        "mode": "manual",
+        "includeOtherFields": false,
+        "options": {},
+        "assignments": {
+          "assignments": [
+            {
+              "id": "k1",
+              "name": "kind",
+              "type": "string",
+              "value": "weekly"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "2116d7e5-e71a-4f8a-8b16-d0cba3d2d448",
+      "name": "Get Active Restaurants",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        448,
+        800
+      ],
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "resource": "record",
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_DIRECTORY_BASE_ID"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "Restaurants"
+        },
+        "filterByFormula": "AND({Active}, {Base ID} != '', {Code} != '')",
+        "returnAll": true,
+        "options": {}
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "77a71b66-a9ee-4cb7-a7f7-9a746b79b776",
+      "name": "Monday 10:00",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        900
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "weeks",
+              "weeksInterval": 1,
+              "triggerAtDay": [
+                1
+              ],
+              "triggerAtHour": 10,
+              "triggerAtMinute": 0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "0920f3fd-48b7-4f26-8ebe-2c518db62269",
+      "name": "Reminder Kind",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        224,
+        900
+      ],
+      "parameters": {
+        "mode": "manual",
+        "includeOtherFields": false,
+        "options": {},
+        "assignments": {
+          "assignments": [
+            {
+              "id": "k1",
+              "name": "kind",
+              "type": "string",
+              "value": "reminder"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "453b5f4a-d9d6-4c51-83d7-b8d10e3b9cae",
+      "name": "Weekly Settings",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        896,
+        700
+      ],
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "resource": "record",
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Loop Restaurants').first().json.fields['Base ID'] }}"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "Settings"
+        },
+        "limit": 1,
+        "returnAll": false,
+        "options": {}
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "32c4fbc6-7c6f-4fe8-aff4-663990f23b5d",
+      "name": "Events Mode?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1120,
+        700
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "leftValue": "={{ $json.fields?.['Demand Mode'] === 'Events' }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "e8e8bc0f-4315-4ad3-a1b9-e971606b3f4d",
+      "name": "Weekly Events",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        1344,
+        600
+      ],
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "resource": "record",
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Loop Restaurants').first().json.fields['Base ID'] }}"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "Events"
+        },
+        "filterByFormula": "=AND(IS_AFTER({Date}, DATEADD('{{ $now.setZone('Asia/Jerusalem').toISODate() }}', -9, 'days')), IS_BEFORE({Date}, DATEADD('{{ $now.setZone('Asia/Jerusalem').toISODate() }}', 14, 'days')))",
+        "returnAll": true,
+        "options": {}
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "ab06f293-8e4c-4f45-b5c6-45966e9edf2a",
+      "name": "Weekly Message",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1568,
+        600
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "// R5e2 – forecast for next week (Friday), weekly guests message (Sunday) and reminder (Monday). From events_core.js (test_events.js) + glue (test_r5e2.js).\nfunction addDays(isoDate, n) {\n  const d = new Date(isoDate + 'T00:00:00Z');\n  d.setUTCDate(d.getUTCDate() + n);\n  return d.toISOString().slice(0, 10);\n}\n\nfunction daysBetween(a, b) { return Math.round((new Date(b + 'T00:00:00Z') - new Date(a + 'T00:00:00Z')) / 86400000); }\n\nfunction isCount(v) {\n  return v !== null && v !== undefined && v !== '' && Number.isFinite(Number(v)) && Number(v) >= 0;\n}\n\n// Which events the chef is asked about: upcoming in [today, today+aheadDays], and past [today-backDays, today) for actuals.\nfunction pageEvents(events, today, aheadDays, backDays) {\n  const ahead = (events || []).filter(e => e.siteStatus !== 'Removed' && e.date >= today && daysBetween(today, e.date) <= aheadDays);\n  const back = (events || []).filter(e => e.siteStatus !== 'Removed' && e.date < today && daysBetween(e.date, today) <= backDays);\n  const sort = (a, b) => (a.date + (a.time || '')).localeCompare(b.date + (b.time || ''));\n  return { upcoming: ahead.sort(sort), past: back.sort(sort), missing: ahead.filter(e => !isCount(e.expectedGuests)).length };\n}\n\n// R5e2 glue: guests page data, page actions and the weekly message. Pasted after events_core (pageEvents, eventGuests).\nconst sn = v => (v && typeof v === 'object' && !Array.isArray(v)) ? v.name : (v || '');\nconst eh = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\nconst DAY_HE = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת'];\nconst AHEAD_DAYS = 10, BACK_DAYS = 7, REMIND_DAYS = 3;\n// Weeks are Sunday-Saturday. The page always reaches the end of next week, so next week's forecast can be\n// filled at the weekend: Sunday = 13 days ahead, Wednesday-Saturday = 10.\nfunction aheadDays(today) { return Math.max(AHEAD_DAYS, 13 - new Date(today + 'T12:00:00Z').getUTCDay()); }\nfunction weekStart(d) { return addDays(d, -new Date(d + 'T12:00:00Z').getUTCDay()); }\nfunction nextWeek(today) { const from = addDays(weekStart(today), 7); return { from, to: addDays(from, 6) }; }\nfunction toEvent(r) {\n  const f = r.fields || {};\n  return { id: r.id, date: String(f.Date || '').slice(0, 10), time: f.Time || '', title: f.Title || f.Event || '', siteStatus: sn(f['Site Status']),\n    source: sn(f.Source) || 'Site', expectedGuests: f['Expected Guests'], actualGuests: f['Actual Guests'], url: f.URL || '' };\n}\nfunction ddmm(d) { return d.slice(8, 10) + '/' + d.slice(5, 7); }\nfunction dayName(d) { return DAY_HE[new Date(d + 'T12:00:00Z').getUTCDay()]; }\n// kind: 'forecast' (Friday: next week, only if it has shows), 'weekly' (Sunday, always)\n// or 'reminder' (Monday, only if a show in the next 3 days has no expected guests)\nfunction weeklyMessage(kind, restaurantName, today, eventRecs, settings, link) {\n  const p = pageEvents(eventRecs.map(toEvent).filter(e => e.date), today, aheadDays(today), BACK_DAYS);\n  const line = e => '• ' + ddmm(e.date) + ' ' + eh(dayName(e.date)) + (e.time ? ' ' + e.time : '') + ' ' + eh(e.title);\n  const a = link ? '\\n\\n<a href=\"' + eh(link) + '\">לעדכון כמות האנשים</a>' : '';\n  if (kind === 'forecast') {\n    const nw = nextWeek(today);\n    const next = p.upcoming.filter(e => e.date >= nw.from && e.date <= nw.to);\n    if (!next.length) return { send: false, text: '' };\n    const miss = next.filter(e => !isCount(e.expectedGuests)).length;\n    return { send: true, text: '<b>תחזית לשבוע הבא (' + ddmm(nw.from) + '–' + ddmm(nw.to) + ') – ' + eh(restaurantName) + '</b>\\n' +\n      next.length + ' הופעות, ' + (miss ? miss + ' בלי כמות צפויה' : 'לכולן יש כמות') + '. ההזמנות של תחילת השבוע מחושבות לפי מה שממולא עכשיו.\\n' +\n      next.map(e => line(e) + ': ' + (isCount(e.expectedGuests) ? Number(e.expectedGuests) : 'חסר')).join('\\n') + a };\n  }\n  if (kind === 'reminder') {\n    const soon = p.upcoming.filter(e => !isCount(e.expectedGuests) && daysBetween(today, e.date) <= REMIND_DAYS);\n    if (!soon.length) return { send: false, text: '' };\n    return { send: true, text: '<b>תזכורת: הופעות בלי כמות צפויה – ' + eh(restaurantName) + '</b>\\n' + soon.map(line).join('\\n') +\n      '\\nבלי כמות, ההזמנה מחושבת לפי ההנחה (אזלו = קיבולת, אחרת ברירת מחדל).' + a };\n  }\n  const head = '<b>הופעות – ' + eh(restaurantName) + '</b>\\n';\n  const up = p.upcoming.length\n    ? 'הופעות השבוע ובשבוע הבא (' + p.upcoming.length + ', ' + p.missing + ' בלי כמות צפויה):\\n' +\n      p.upcoming.map(e => line(e) + ': ' + (isCount(e.expectedGuests) ? Number(e.expectedGuests) : 'חסר')).join('\\n')\n    : 'אין הופעות השבוע ובשבוע הבא.';\n  const pastMissing = p.past.filter(e => !isCount(e.actualGuests)).length;\n  const back = pastMissing ? '\\n\\nשבוע שעבר: ' + pastMissing + ' הופעות בלי כמות בפועל.' : '';\n  return { send: true, text: head + up + back + a };\n}\n\n// R5e2 page. A webhook with a path parameter is served under its webhookId (node \"Guests Page\").\nconst PAGE_PATH = '/webhook/YOUR_GUESTS_PAGE_WEBHOOK_ID/pilot-events/';\nconst kind = $('Forecast Kind').isExecuted ? 'forecast' : $('Reminder Kind').isExecuted ? 'reminder' : 'weekly';\nconst rest = $('Loop Restaurants').first().json.fields || {};\nconst settings = $('Weekly Settings').first().json.fields || {};\nconst events = $('Weekly Events').all().map(i => i.json).filter(r => r && r.id);\nconst today = $now.setZone('Asia/Jerusalem').toISODate();\nconst base = String(settings['n8n Base URL'] || '').trim().replace(/\\/+$/, '');\nconst link = base && settings['Guests Token'] ? base + PAGE_PATH + encodeURIComponent(rest.Code || '') + '?t=' + settings['Guests Token'] : '';\nconst m = weeklyMessage(kind, settings['Business Name'] || rest.Code || '', today, events, settings, link);\n// While the WhatsApp number (WABA) is blocked: Telegram to Alert Chat ID, the operator forwards. Later: WhatsApp template to Staff with Role = Chef.\nreturn [{ json: Object.assign({ kind, restaurant: rest.Code, chatId: String(settings['Alert Chat ID'] || '') }, m) }];\n"
+      }
+    },
+    {
+      "id": "35eb73a0-e696-4acb-aef1-7573951cc9e3",
+      "name": "Send?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1792,
+        600
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "leftValue": "={{ !!$json.send && !!$json.chatId }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "77cd88fb-6d5f-4bdb-8578-2b70826d9a39",
+      "name": "Guests Message",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        2016,
+        500
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "sendMessage",
+        "chatId": "={{ $json.chatId }}",
+        "text": "={{ $json.text }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "disable_web_page_preview": true,
+          "parse_mode": "HTML"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "8d46e6ce-6c67-4499-a3b1-c88e4db579c8",
+      "name": "Loop Restaurants",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        672,
+        800
+      ],
+      "parameters": {
+        "batchSize": 1,
+        "options": {}
+      }
+    },
+    {
+      "id": "5c801476-7a7c-483d-9c35-5117bcfc31d0",
+      "name": "Sticky Note 8ab0e194",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        0,
+        -260
+      ],
+      "parameters": {
+        "content": "## R5e2 – Guests Page\nGET/POST /webhook/<webhookId>/pilot-events/<code>?t=<Settings.Guests Token>. token שגוי = 403. השף (Staff פעיל: Chef / Orderer / Admin) ממלא כמות צפויה להופעות של 10 הימים הקרובים, כמות בפועל לשבוע שעבר, ואירוע ידני (Source = Manual). R1b לוקח תמיד את הערך האחרון.\nראשון 10:00: הודעה עם הקישור לכל מסעדה במצב Events. שני 10:00: תזכורת רק אם יש הופעה ב-3 הימים הקרובים בלי כמות. כל עוד ה-WABA חסום: טלגרם ל-Alert Chat ID.",
+        "width": 900,
+        "height": 240
+      }
+    },
+    {
+      "id": "7582a1a0-77c0-4d54-9fa3-2c88b69a4562",
+      "name": "Friday 10:00",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        1000
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "weeks",
+              "weeksInterval": 1,
+              "triggerAtDay": [
+                5
+              ],
+              "triggerAtHour": 10,
+              "triggerAtMinute": 0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "84d8e140-62b2-4753-9327-326415230b24",
+      "name": "Forecast Kind",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        224,
+        1000
+      ],
+      "parameters": {
+        "mode": "manual",
+        "includeOtherFields": false,
+        "options": {},
+        "assignments": {
+          "assignments": [
+            {
+              "id": "k1",
+              "name": "kind",
+              "type": "string",
+              "value": "forecast"
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Guests Page": {
+      "main": [
+        [
+          {
+            "node": "Read Request",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Read Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Request": {
+      "main": [
+        [
+          {
+            "node": "Find Restaurant",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find Restaurant": {
+      "main": [
+        [
+          {
+            "node": "Known Link?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Known Link?": {
+      "main": [
+        [
+          {
+            "node": "Get Settings",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Reply Forbidden",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Settings": {
+      "main": [
+        [
+          {
+            "node": "Token OK?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Token OK?": {
+      "main": [
+        [
+          {
+            "node": "Get Events",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Reply Forbidden",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Events": {
+      "main": [
+        [
+          {
+            "node": "Get Staff",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Staff": {
+      "main": [
+        [
+          {
+            "node": "Page Or Action",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Page Or Action": {
+      "main": [
+        [
+          {
+            "node": "Is Action?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Action?": {
+      "main": [
+        [
+          {
+            "node": "Action OK?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Page HTML",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Action OK?": {
+      "main": [
+        [
+          {
+            "node": "Apply",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Reply Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Apply": {
+      "main": [
+        [
+          {
+            "node": "Event Updates",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "New Event",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Reply Saved",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Page HTML": {
+      "main": [
+        [
+          {
+            "node": "Send Page",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Event Updates": {
+      "main": [
+        [
+          {
+            "node": "Update Events",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "New Event": {
+      "main": [
+        [
+          {
+            "node": "Create Event",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sunday 10:00": {
+      "main": [
+        [
+          {
+            "node": "Weekly Kind",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Weekly Kind": {
+      "main": [
+        [
+          {
+            "node": "Get Active Restaurants",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Active Restaurants": {
+      "main": [
+        [
+          {
+            "node": "Loop Restaurants",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Monday 10:00": {
+      "main": [
+        [
+          {
+            "node": "Reminder Kind",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reminder Kind": {
+      "main": [
+        [
+          {
+            "node": "Get Active Restaurants",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Weekly Settings": {
+      "main": [
+        [
+          {
+            "node": "Events Mode?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Events Mode?": {
+      "main": [
+        [
+          {
+            "node": "Weekly Events",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Loop Restaurants",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Weekly Events": {
+      "main": [
+        [
+          {
+            "node": "Weekly Message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Weekly Message": {
+      "main": [
+        [
+          {
+            "node": "Send?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send?": {
+      "main": [
+        [
+          {
+            "node": "Guests Message",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Loop Restaurants",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Guests Message": {
+      "main": [
+        [
+          {
+            "node": "Loop Restaurants",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Loop Restaurants": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Weekly Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Friday 10:00": {
+      "main": [
+        [
+          {
+            "node": "Forecast Kind",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Forecast Kind": {
+      "main": [
+        [
+          {
+            "node": "Get Active Restaurants",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Jerusalem"
+  },
+  "pinData": {}
+}

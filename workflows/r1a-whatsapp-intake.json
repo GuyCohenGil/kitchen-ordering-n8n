@@ -1,0 +1,1481 @@
+{
+  "name": "R1a - WhatsApp Intake",
+  "nodes": [
+    {
+      "id": "31edf253-de08-4237-a93c-3dfa9a38c1bb",
+      "name": "WhatsApp Message",
+      "type": "n8n-nodes-base.whatsAppTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        300
+      ],
+      "parameters": {
+        "updates": [
+          "messages"
+        ],
+        "options": {
+          "messageStatusUpdates": [
+            "failed"
+          ]
+        }
+      }
+    },
+    {
+      "id": "e7d51bdc-2a71-4d67-bd94-095ddf148b21",
+      "name": "Read Message",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        240,
+        300
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "m1",
+              "name": "expectedPhoneNumberId",
+              "type": "string",
+              "value": "={{ String($('Get Settings').item.json.fields?.['WhatsApp Phone Number ID'] ?? '').trim() }}"
+            },
+            {
+              "id": "m2",
+              "name": "phoneNumberId",
+              "type": "string",
+              "value": "={{ String((($('WhatsApp Message').item.json.metadata ?? $('WhatsApp Message').item.json.entry?.[0]?.changes?.[0]?.value?.metadata) ?? {}).phone_number_id ?? '') }}"
+            },
+            {
+              "id": "m3",
+              "name": "hasMessage",
+              "type": "boolean",
+              "value": "={{ (($('WhatsApp Message').item.json.messages ?? $('WhatsApp Message').item.json.entry?.[0]?.changes?.[0]?.value?.messages) ?? []).length > 0 }}"
+            },
+            {
+              "id": "m4",
+              "name": "from",
+              "type": "string",
+              "value": "={{ String(((($('WhatsApp Message').item.json.messages ?? $('WhatsApp Message').item.json.entry?.[0]?.changes?.[0]?.value?.messages) ?? [])[0] ?? {}).from ?? '').replace(/\\D/g, '') }}"
+            },
+            {
+              "id": "m5",
+              "name": "type",
+              "type": "string",
+              "value": "={{ ((($('WhatsApp Message').item.json.messages ?? $('WhatsApp Message').item.json.entry?.[0]?.changes?.[0]?.value?.messages) ?? [])[0] ?? {}).type ?? '' }}"
+            },
+            {
+              "id": "m6",
+              "name": "text",
+              "type": "string",
+              "value": "={{ String(((($('WhatsApp Message').item.json.messages ?? $('WhatsApp Message').item.json.entry?.[0]?.changes?.[0]?.value?.messages) ?? [])[0] ?? {}).text?.body ?? '').slice(0, 2000) }}"
+            },
+            {
+              "id": "m7",
+              "name": "messageId",
+              "type": "string",
+              "value": "={{ ((($('WhatsApp Message').item.json.messages ?? $('WhatsApp Message').item.json.entry?.[0]?.changes?.[0]?.value?.messages) ?? [])[0] ?? {}).id ?? '' }}"
+            },
+            {
+              "id": "m8",
+              "name": "deliveryError",
+              "type": "string",
+              "value": "={{ (() => { const s = (($('WhatsApp Message').item.json.statuses ?? $('WhatsApp Message').item.json.entry?.[0]?.changes?.[0]?.value?.statuses) ?? [])[0]; if (!s || s.status !== 'failed') return ''; const e = (s.errors ?? [])[0] ?? {}; return 'Code ' + (e.code ?? '?') + ': ' + (e.title ?? e.message ?? 'unknown') + (e.error_data?.details ? ' (' + e.error_data.details + ')' : '') + '. To number ending ' + String(s.recipient_id ?? '').slice(-4) + '.'; })() }}"
+            }
+          ]
+        },
+        "includeOtherFields": false,
+        "mode": "manual"
+      }
+    },
+    {
+      "id": "ed9b5526-eb41-4d27-b84f-9a5509d47934",
+      "name": "Message To Our Number?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        480,
+        300
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "leftValue": "={{ $json.hasMessage }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              },
+              "rightValue": ""
+            },
+            {
+              "leftValue": "={{ $json.phoneNumberId }}",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              },
+              "rightValue": "={{ $json.expectedPhoneNumberId }}"
+            },
+            {
+              "leftValue": "={{ $json.from }}",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              },
+              "rightValue": ""
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "759beffe-f0ef-478a-a8a8-579bf3ccf4ca",
+      "name": "Find Staff",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        720,
+        200
+      ],
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "resource": "record",
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ (($('Find Phone').first().json.fields || {})['Base ID'] || [])[0] || 'none' }}"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "Staff"
+        },
+        "filterByFormula": "=AND({Active}, {Phone} = '{{ $('Read Message').item.json.from }}')",
+        "returnAll": false,
+        "limit": 1
+      },
+      "retryOnFail": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "9a0d189c-8a33-4d62-85f0-12eea3563bac",
+      "name": "Allowed Sender?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        960,
+        200
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "leftValue": "={{ $json.id ?? '' }}",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              },
+              "rightValue": ""
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "7f70103b-1198-4a20-a47a-807c9ada2024",
+      "name": "Text Message?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1440,
+        100
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "leftValue": "={{ $('Read Message').item.json.type }}",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              },
+              "rightValue": "text"
+            },
+            {
+              "leftValue": "={{ $('Read Message').item.json.text.trim() }}",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              },
+              "rightValue": ""
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "1c01acec-e61b-4584-bfba-0c6904a5c7c5",
+      "name": "Count To Drafts",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        1680,
+        40
+      ],
+      "parameters": {
+        "source": "database",
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_R1B_WORKFLOW_ID",
+          "cachedResultName": "R1b - Count to Draft Orders"
+        },
+        "mode": "once",
+        "workflowInputs": {
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true,
+          "mappingMode": "defineBelow",
+          "matchingColumns": [],
+          "schema": [
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "text",
+              "id": "text",
+              "removed": false,
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "countedBy",
+              "id": "countedBy",
+              "removed": false,
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "source",
+              "id": "source",
+              "removed": false,
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "date",
+              "id": "date",
+              "removed": false,
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "baseId",
+              "id": "baseId",
+              "removed": false,
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "restaurant",
+              "id": "restaurant",
+              "removed": false,
+              "required": false,
+              "type": "string"
+            }
+          ],
+          "value": {
+            "baseId": "={{ (($('Find Phone').first().json.fields || {})['Base ID'] || [])[0] || 'none' }}",
+            "countedBy": "={{ $('Find Staff').item.json.fields.Name }}",
+            "date": "",
+            "restaurant": "={{ (($('Find Phone').first().json.fields || {})['Restaurant Code'] || [])[0] || '' }}",
+            "source": "WhatsApp",
+            "text": "={{ $('Read Message').item.json.text }}"
+          }
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      }
+    },
+    {
+      "id": "bd7e19b2-ede7-497e-8486-46486a4254fd",
+      "name": "Reply To Counter",
+      "type": "n8n-nodes-base.whatsApp",
+      "typeVersion": 1.1,
+      "position": [
+        1920,
+        40
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "send",
+        "phoneNumberId": "={{ $('Read Message').item.json.phoneNumberId }}",
+        "recipientPhoneNumber": "={{ $('Read Message').item.json.from }}",
+        "messageType": "text",
+        "textBody": "={{ $('Count To Drafts').item.json.replyToCounter }}"
+      },
+      "retryOnFail": true
+    },
+    {
+      "id": "60b03345-8f8a-47b0-99a7-c2b884852e3d",
+      "name": "New Drafts?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2160,
+        40
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "leftValue": "={{ $('Count To Drafts').item.json.messageToOrderer ?? '' }}",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              },
+              "rightValue": ""
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "b5e24c19-9a10-497d-a38c-3023ffb99020",
+      "name": "Find Orderers",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        2400,
+        0
+      ],
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "resource": "record",
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ (($('Find Phone').first().json.fields || {})['Base ID'] || [])[0] || 'none' }}"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "Staff"
+        },
+        "filterByFormula": "AND({Active}, OR({Role} = 'Orderer', {Role} = 'Admin'), {Phone} != '')",
+        "returnAll": true
+      },
+      "retryOnFail": true
+    },
+    {
+      "id": "79d0484f-a6b5-453c-8292-2a03b6280164",
+      "name": "Send Link To Orderer",
+      "type": "n8n-nodes-base.whatsApp",
+      "typeVersion": 1.1,
+      "position": [
+        2640,
+        0
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "send",
+        "phoneNumberId": "={{ $('Read Message').first().json.phoneNumberId }}",
+        "recipientPhoneNumber": "={{ $json.fields.Phone }}",
+        "messageType": "text",
+        "textBody": "={{ $('Count To Drafts').first().json.messageToOrderer }}"
+      },
+      "retryOnFail": true
+    },
+    {
+      "id": "b1e663d8-4904-4bc0-9497-f116ad3373a6",
+      "name": "Reply Text Only",
+      "type": "n8n-nodes-base.whatsApp",
+      "typeVersion": 1.1,
+      "position": [
+        1920,
+        380
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "send",
+        "phoneNumberId": "={{ $('Read Message').item.json.phoneNumberId }}",
+        "recipientPhoneNumber": "={{ $('Read Message').item.json.from }}",
+        "messageType": "text",
+        "textBody": "כאן אפשר לשלוח ספירה בטקסט, שורה לכל פריט, למשל:\nעגבניות 12\nמלפפונים 4\nאו צילום של חשבונית, תעודת משלוח או קבלה מספק."
+      },
+      "retryOnFail": true
+    },
+    {
+      "id": "92b7f451-07d7-4475-8971-cf3d46b5b1cc",
+      "name": "Log Unknown Sender",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        1200,
+        420
+      ],
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "resource": "record",
+        "operation": "create",
+        "base": {
+          "__rl": true,
+          "cachedResultName": "Kitchen Ordering – Directory",
+          "mode": "id",
+          "value": "YOUR_DIRECTORY_BASE_ID"
+        },
+        "table": {
+          "__rl": true,
+          "cachedResultName": "Log",
+          "mode": "id",
+          "value": "Log"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Event": "={{ 'Unknown sender ' + $now.setZone('Asia/Jerusalem').toFormat('dd/MM HH:mm') }}",
+            "Type": "Unknown sender",
+            "Detail": "={{ 'Number ending ' + $('Read Message').item.json.from.slice(-4) + '. No reply sent. Message content not stored.' }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "Event",
+              "displayName": "Event",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Type",
+              "displayName": "Type",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Detail",
+              "displayName": "Detail",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ]
+        },
+        "options": {
+          "typecast": true
+        }
+      },
+      "retryOnFail": true
+    },
+    {
+      "id": "089957e9-cf41-4bfa-9f71-26c1300bf0aa",
+      "name": "Sticky Note 79a5656c",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        208,
+        112
+      ],
+      "parameters": {
+        "content": "## R1a – WhatsApp Intake\nקולט הודעות WhatsApp למספר של הפיילוט (כרגע מספר הניסיון של Meta).\n1. בודק שההודעה נשלחה למספר שלנו (phone_number_id) ושיש בה הודעה. עדכוני סטטוס נעצרים כאן.\n2. בודק שהשולח ברשימת Staff (פעיל). שולח לא מוכר: לא עונים, רושמים ב-Log רק 4 ספרות אחרונות, בלי תוכן.\n3. טקסט נשלח ל-R1b (ספירה, בלי AI). תמונה או מסמך נשלחים ל-R2a (קריאת מסמך ספק עם Claude) ומקבלים תשובה קבועה. כל השאר מקבל הסבר קבוע.\n4. תשובה לסופר מ-R1b, וקישור לטופס היום לכל Orderer/Admin.\nלא שולח כלום לספקים.\nלהחלפת מספר: WhatsApp Phone Number ID בטבלת Settings, ו-credentials wa_*. התראות: Alert Chat ID ב-Settings.",
+        "color": 4,
+        "width": 880,
+        "height": 320
+      }
+    },
+    {
+      "id": "fd568f23-f98d-48b6-bbe1-162e951855cc",
+      "name": "Delivery Failed?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        720,
+        640
+      ],
+      "parameters": {
+        "conditions": {
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "f1",
+              "leftValue": "={{ $json.deliveryError }}",
+              "operator": {
+                "operation": "notEmpty",
+                "singleValue": true,
+                "type": "string"
+              },
+              "rightValue": ""
+            }
+          ],
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          }
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "3b47f1f8-3111-4fa1-80bc-bbcfc665f4b1",
+      "name": "Log Failed Delivery",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        960,
+        640
+      ],
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "base": {
+          "__rl": true,
+          "cachedResultName": "Kitchen Ordering – Directory",
+          "mode": "id",
+          "value": "YOUR_DIRECTORY_BASE_ID"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "matchingColumns": [],
+          "schema": [
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "Event",
+              "id": "Event",
+              "removed": false,
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "Type",
+              "id": "Type",
+              "removed": false,
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "Detail",
+              "id": "Detail",
+              "removed": false,
+              "required": false,
+              "type": "string"
+            }
+          ],
+          "value": {
+            "Detail": "={{ $json.deliveryError }}",
+            "Event": "={{ 'Delivery failed ' + $now.setZone('Asia/Jerusalem').toFormat('dd/MM HH:mm') }}",
+            "Type": "Error"
+          }
+        },
+        "operation": "create",
+        "options": {
+          "typecast": true
+        },
+        "resource": "record",
+        "table": {
+          "__rl": true,
+          "cachedResultName": "Log",
+          "mode": "id",
+          "value": "Log"
+        }
+      },
+      "retryOnFail": true
+    },
+    {
+      "id": "2049ff42-a52c-41a4-949f-f710ed103646",
+      "name": "Check Rate",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1080,
+        100
+      ],
+      "parameters": {
+        "jsCode": "// Per-sender rate limit (ADR-001, S-10). Kept in workflow static data, which persists between production runs.\nconst LIMIT_MINUTE = 5;\nconst LIMIT_HOUR = 30;\nconst HOUR = 3600000;\nconst now = Date.now();\nconst from = $('Read Message').item.json.from;\nconst data = $getWorkflowStaticData('global');\ndata.rate = data.rate || {};\ndata.alerted = data.alerted || {};\nfor (const k of Object.keys(data.rate)) {\n  data.rate[k] = data.rate[k].filter(t => now - t < HOUR);\n  if (!data.rate[k].length) delete data.rate[k];\n}\nconst recent = (data.rate[from] || []).concat(now);\ndata.rate[from] = recent;\nconst lastMinute = recent.filter(t => now - t < 60000).length;\nconst lastHour = recent.length;\nconst overLimit = lastMinute > LIMIT_MINUTE || lastHour > LIMIT_HOUR;\nconst alertDue = overLimit && (!data.alerted[from] || now - data.alerted[from] > HOUR);\nif (alertDue) data.alerted[from] = now;\nreturn { json: { ...$json, overLimit, alertDue, lastMinute, lastHour } };\n",
+        "language": "javaScript",
+        "mode": "runOnceForEachItem"
+      }
+    },
+    {
+      "id": "811e6629-24d4-44ae-b1d4-55f3fdadc730",
+      "name": "Within Limit?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1200,
+        100
+      ],
+      "parameters": {
+        "conditions": {
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "Wit",
+              "leftValue": "={{ $json.overLimit }}",
+              "operator": {
+                "operation": "false",
+                "singleValue": true,
+                "type": "boolean"
+              },
+              "rightValue": ""
+            }
+          ],
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          }
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "44ccd78b-5843-4b29-a3b7-3eb84bbc16a6",
+      "name": "Alert Due?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1440,
+        560
+      ],
+      "parameters": {
+        "conditions": {
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "Ale",
+              "leftValue": "={{ $json.alertDue }}",
+              "operator": {
+                "operation": "true",
+                "singleValue": true,
+                "type": "boolean"
+              },
+              "rightValue": ""
+            }
+          ],
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          }
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "c86d7435-316b-43aa-a20f-248fb62c00a6",
+      "name": "Log Rate Limit",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        1680,
+        560
+      ],
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "base": {
+          "__rl": true,
+          "cachedResultName": "Kitchen Ordering – Directory",
+          "mode": "id",
+          "value": "YOUR_DIRECTORY_BASE_ID"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "matchingColumns": [],
+          "schema": [
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "Event",
+              "id": "Event",
+              "removed": false,
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "Type",
+              "id": "Type",
+              "removed": false,
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "Detail",
+              "id": "Detail",
+              "removed": false,
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "Restaurant",
+              "id": "Restaurant",
+              "removed": false,
+              "required": false,
+              "type": "string"
+            }
+          ],
+          "value": {
+            "Detail": "={{ $('Find Staff').item.json.fields.Name + ': ' + $json.lastMinute + ' in the last minute, ' + $json.lastHour + ' in the last hour. Messages not processed.' }}",
+            "Event": "={{ 'Rate limit ' + $now.setZone('Asia/Jerusalem').toFormat('dd/MM HH:mm') }}",
+            "Restaurant": "={{ (($('Find Phone').first().json.fields || {})['Restaurant Code'] || [])[0] || '' }}",
+            "Type": "Rate limit"
+          }
+        },
+        "operation": "create",
+        "options": {
+          "typecast": true
+        },
+        "resource": "record",
+        "table": {
+          "__rl": true,
+          "cachedResultName": "Log",
+          "mode": "id",
+          "value": "Log"
+        }
+      },
+      "retryOnFail": true
+    },
+    {
+      "id": "ab86154d-b610-432c-9d89-539162cff75b",
+      "name": "Alert Rate Limit",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1920,
+        560
+      ],
+      "parameters": {
+        "additionalFields": {
+          "appendAttribution": false,
+          "disable_web_page_preview": true,
+          "parse_mode": "HTML"
+        },
+        "chatId": "={{ $('Get Settings').first().json.fields?.['Alert Chat ID'] || 'YOUR_TELEGRAM_CHAT_ID' }}",
+        "operation": "sendMessage",
+        "resource": "message",
+        "text": "={{ '<b>פיילוט הזמנות: חריגת קצב</b>\\n' + String($('Find Staff').item.json.fields.Name).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;') + ' שלח ' + $('Check Rate').item.json.lastMinute + ' הודעות בדקה האחרונה (' + $('Check Rate').item.json.lastHour + ' בשעה).\\nההודעות לא מעובדות עד שהקצב יירד. התראה אחת בשעה לכל שולח.' }}"
+      },
+      "retryOnFail": true
+    },
+    {
+      "id": "17bd3f5a-0620-4046-a9d4-fe6530de3a28",
+      "name": "Alert Unknown Sender",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1440,
+        420
+      ],
+      "parameters": {
+        "additionalFields": {
+          "appendAttribution": false,
+          "disable_web_page_preview": true,
+          "parse_mode": "HTML"
+        },
+        "chatId": "={{ $('Get Settings').first().json.fields?.['Alert Chat ID'] || 'YOUR_TELEGRAM_CHAT_ID' }}",
+        "operation": "sendMessage",
+        "resource": "message",
+        "text": "={{ '<b>פיילוט הזמנות: שולח לא מוכר</b>\\nמספר שמסתיים ב-' + $('Read Message').item.json.from.slice(-4) + ' כתב למספר ה-WhatsApp. לא נשלחה תשובה ותוכן ההודעה לא נשמר.\\nאם זה עובד חדש, צריך להוסיף אותו ל-Phones ב-Directory ול-Staff של המסעדה.' }}"
+      },
+      "retryOnFail": true
+    },
+    {
+      "id": "819b352c-7d85-41bd-bd8a-4396d6b44aac",
+      "name": "Alert Failed Delivery",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1200,
+        640
+      ],
+      "parameters": {
+        "additionalFields": {
+          "appendAttribution": false,
+          "disable_web_page_preview": true,
+          "parse_mode": "HTML"
+        },
+        "chatId": "={{ $('Get Settings').first().json.fields?.['Alert Chat ID'] || 'YOUR_TELEGRAM_CHAT_ID' }}",
+        "operation": "sendMessage",
+        "resource": "message",
+        "text": "={{ '<b>פיילוט הזמנות: הודעה לא נמסרה</b>\\n' + String($('Read Message').item.json.deliveryError).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;') }}"
+      },
+      "retryOnFail": true
+    },
+    {
+      "id": "f0f5899c-0a53-4e02-9c79-270d118a5715",
+      "name": "Supplier Document?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1680,
+        280
+      ],
+      "parameters": {
+        "conditions": {
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "sd1",
+              "leftValue": "={{ ['image', 'document'].includes($('Read Message').item.json.type) }}",
+              "operator": {
+                "operation": "true",
+                "singleValue": true,
+                "type": "boolean"
+              },
+              "rightValue": ""
+            }
+          ],
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          }
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "dd1ce6fc-d0f2-4c8a-87ed-10ee99e120d7",
+      "name": "Media Info",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1920,
+        220
+      ],
+      "parameters": {
+        "authentication": "predefinedCredentialType",
+        "method": "GET",
+        "nodeCredentialType": "whatsAppApi",
+        "options": {},
+        "url": "=https://graph.facebook.com/v21.0/{{ (() => { const w = $('WhatsApp Message').item.json; const m = ((w.messages ?? w.entry?.[0]?.changes?.[0]?.value?.messages) ?? [])[0] ?? {}; return (m.image ?? m.document ?? {}).id ?? 'none'; })() }}"
+      },
+      "retryOnFail": true
+    },
+    {
+      "id": "beda2874-9723-4034-a454-e63552a4edf9",
+      "name": "Download Media",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2160,
+        220
+      ],
+      "parameters": {
+        "authentication": "predefinedCredentialType",
+        "method": "GET",
+        "nodeCredentialType": "whatsAppApi",
+        "options": {
+          "response": {
+            "response": {
+              "outputPropertyName": "data",
+              "responseFormat": "file"
+            }
+          }
+        },
+        "url": "={{ $json.url }}"
+      },
+      "retryOnFail": true
+    },
+    {
+      "id": "c9a521d3-9c07-4242-b218-7d1857c9247c",
+      "name": "Document Meta",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        2400,
+        220
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "d1",
+              "name": "source",
+              "type": "string",
+              "value": "WhatsApp"
+            },
+            {
+              "id": "d2",
+              "name": "sentBy",
+              "type": "string",
+              "value": "={{ $('Find Staff').item.json.fields.Name }}"
+            },
+            {
+              "id": "d3",
+              "name": "receivedAt",
+              "type": "string",
+              "value": "={{ $now.toISO() }}"
+            },
+            {
+              "id": "d4",
+              "name": "mimeType",
+              "type": "string",
+              "value": "={{ $('Media Info').item.json.mime_type ?? '' }}"
+            },
+            {
+              "id": "d5",
+              "name": "fileName",
+              "type": "string",
+              "value": "={{ (() => { const w = $('WhatsApp Message').item.json; const m = ((w.messages ?? w.entry?.[0]?.changes?.[0]?.value?.messages) ?? [])[0] ?? {}; return m.document?.filename || ('whatsapp-' + String($('Read Message').item.json.messageId).slice(-10) + (m.document ? '.pdf' : '.jpg')); })() }}"
+            },
+            {
+              "id": "d6",
+              "name": "restaurant",
+              "type": "string",
+              "value": "={{ (($('Find Phone').first().json.fields || {})['Restaurant Code'] || [])[0] || '' }}"
+            },
+            {
+              "id": "d7",
+              "name": "caption",
+              "type": "string",
+              "value": "={{ (() => { const w = $('WhatsApp Message').item.json; const m = ((w.messages ?? w.entry?.[0]?.changes?.[0]?.value?.messages) ?? [])[0] ?? {}; return String(m.image?.caption ?? m.document?.caption ?? '').trim().slice(0, 500); })() }}"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "mode": "manual",
+        "options": {
+          "includeBinary": true
+        }
+      }
+    },
+    {
+      "id": "296900c8-ea14-48eb-b9bc-8d04b1d257cd",
+      "name": "Read Supplier Document",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        2640,
+        220
+      ],
+      "parameters": {
+        "mode": "once",
+        "options": {
+          "waitForSubWorkflow": false
+        },
+        "source": "database",
+        "workflowId": {
+          "__rl": true,
+          "cachedResultName": "R2a - Supplier Document Reader",
+          "mode": "id",
+          "value": "YOUR_R2A_WORKFLOW_ID"
+        }
+      }
+    },
+    {
+      "id": "822beae3-a795-42ff-8995-9d41e563a090",
+      "name": "Reply Document Received",
+      "type": "n8n-nodes-base.whatsApp",
+      "typeVersion": 1.1,
+      "position": [
+        2880,
+        220
+      ],
+      "parameters": {
+        "messageType": "text",
+        "operation": "send",
+        "phoneNumberId": "={{ $('Read Message').item.json.phoneNumberId }}",
+        "recipientPhoneNumber": "={{ $('Read Message').item.json.from }}",
+        "resource": "message",
+        "textBody": "קיבלתי את המסמך. הוא נקרא ונבדק עכשיו, ומי שמאשר מסמכים יקבל אותו לבדיקה. תודה!"
+      },
+      "retryOnFail": true
+    },
+    {
+      "id": "9cfe6f9b-406c-43d3-b828-0b1f5b362d4f",
+      "name": "Get Settings",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        120,
+        480
+      ],
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "base": {
+          "__rl": true,
+          "cachedResultName": "Kitchen Ordering – Directory",
+          "mode": "id",
+          "value": "YOUR_DIRECTORY_BASE_ID"
+        },
+        "limit": 1,
+        "operation": "search",
+        "options": {},
+        "resource": "record",
+        "returnAll": false,
+        "table": {
+          "__rl": true,
+          "cachedResultName": "Config",
+          "mode": "id",
+          "value": "Config"
+        }
+      },
+      "notes": "שורת ההגדרות של העסק (טבלת Settings).",
+      "retryOnFail": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "f8d229d1-4788-43a5-9949-726530925b40",
+      "name": "Find Phone",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        600,
+        60
+      ],
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "base": {
+          "__rl": true,
+          "cachedResultName": "Kitchen Ordering – Directory",
+          "mode": "id",
+          "value": "YOUR_DIRECTORY_BASE_ID"
+        },
+        "filterByFormula": "={Phone} = '{{ $('Read Message').item.json.from }}'",
+        "limit": 1,
+        "operation": "search",
+        "options": {},
+        "resource": "record",
+        "returnAll": false,
+        "table": {
+          "__rl": true,
+          "cachedResultName": "Phones",
+          "mode": "id",
+          "value": "Phones"
+        }
+      },
+      "notes": "לאיזו מסעדה שייך הטלפון (Directory → Phones).",
+      "retryOnFail": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "dccd99db-63f8-49ea-bce0-e20007b32815",
+      "name": "Known Phone?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        720,
+        60
+      ],
+      "parameters": {
+        "conditions": {
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "kp1",
+              "leftValue": "={{ !!((($json.fields || {})['Base ID'] || [])[0]) && !!((($json.fields || {})['Restaurant Active'] || [])[0]) }}",
+              "operator": {
+                "operation": "true",
+                "singleValue": true,
+                "type": "boolean"
+              },
+              "rightValue": ""
+            }
+          ],
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          }
+        },
+        "options": {}
+      }
+    }
+  ],
+  "connections": {
+    "Read Message": {
+      "main": [
+        [
+          {
+            "node": "Message To Our Number?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Message To Our Number?": {
+      "main": [
+        [
+          {
+            "node": "Find Phone",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Delivery Failed?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find Staff": {
+      "main": [
+        [
+          {
+            "node": "Allowed Sender?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Allowed Sender?": {
+      "main": [
+        [
+          {
+            "node": "Check Rate",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Log Unknown Sender",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Text Message?": {
+      "main": [
+        [
+          {
+            "node": "Count To Drafts",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Supplier Document?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Count To Drafts": {
+      "main": [
+        [
+          {
+            "node": "Reply To Counter",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reply To Counter": {
+      "main": [
+        [
+          {
+            "node": "New Drafts?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "New Drafts?": {
+      "main": [
+        [
+          {
+            "node": "Find Orderers",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find Orderers": {
+      "main": [
+        [
+          {
+            "node": "Send Link To Orderer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Delivery Failed?": {
+      "main": [
+        [
+          {
+            "node": "Log Failed Delivery",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Rate": {
+      "main": [
+        [
+          {
+            "node": "Within Limit?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Within Limit?": {
+      "main": [
+        [
+          {
+            "node": "Text Message?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Alert Due?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Alert Due?": {
+      "main": [
+        [
+          {
+            "node": "Log Rate Limit",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log Rate Limit": {
+      "main": [
+        [
+          {
+            "node": "Alert Rate Limit",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log Unknown Sender": {
+      "main": [
+        [
+          {
+            "node": "Alert Unknown Sender",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log Failed Delivery": {
+      "main": [
+        [
+          {
+            "node": "Alert Failed Delivery",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Supplier Document?": {
+      "main": [
+        [
+          {
+            "node": "Media Info",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Reply Text Only",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Media Info": {
+      "main": [
+        [
+          {
+            "node": "Download Media",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Download Media": {
+      "main": [
+        [
+          {
+            "node": "Document Meta",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Document Meta": {
+      "main": [
+        [
+          {
+            "node": "Read Supplier Document",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Supplier Document": {
+      "main": [
+        [
+          {
+            "node": "Reply Document Received",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "WhatsApp Message": {
+      "main": [
+        [
+          {
+            "node": "Get Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Settings": {
+      "main": [
+        [
+          {
+            "node": "Read Message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find Phone": {
+      "main": [
+        [
+          {
+            "node": "Known Phone?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Known Phone?": {
+      "main": [
+        [
+          {
+            "node": "Find Staff",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Log Unknown Sender",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {}
+}

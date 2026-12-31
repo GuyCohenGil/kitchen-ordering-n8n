@@ -1,0 +1,1037 @@
+{
+  "name": "R4b - Catalog Proposal",
+  "nodes": [
+    {
+      "id": "34210a9a-e57f-45d0-bac4-a842d49c5f55",
+      "name": "From R4a",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        200
+      ],
+      "parameters": {
+        "inputSource": "workflowInputs",
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "restaurant"
+            },
+            {
+              "name": "batchId"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "e4ec81b7-f461-449b-8d72-63220ecc9d72",
+      "name": "Read Input",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        448,
+        300
+      ],
+      "parameters": {
+        "mode": "manual",
+        "includeOtherFields": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "a0",
+              "name": "restaurant",
+              "type": "string",
+              "value": "={{ String($json.restaurant ?? '').trim().toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 40) }}"
+            },
+            {
+              "id": "a1",
+              "name": "batchId",
+              "type": "string",
+              "value": "={{ /^rec[A-Za-z0-9]{14}$/.test(String($json.batchId ?? '').trim()) ? String($json.batchId).trim() : '' }}"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "fb0bb662-2ff9-4d58-b78d-6f929efb3b4b",
+      "name": "Re-run Batch",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        400
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "d3708049-ba48-4553-b586-b31da17a0f45",
+      "name": "Batch To Re-run",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        224,
+        400
+      ],
+      "parameters": {
+        "mode": "manual",
+        "includeOtherFields": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "a0",
+              "name": "restaurant",
+              "type": "string",
+              "value": "pilot"
+            },
+            {
+              "id": "a1",
+              "name": "batchId",
+              "type": "string",
+              "value": ""
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "f58f2edd-5ed9-4b9d-b54f-6aa48b6ea271",
+      "name": "Find Restaurant",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        672,
+        300
+      ],
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "resource": "record",
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_DIRECTORY_BASE_ID",
+          "cachedResultName": "Kitchen Ordering – Directory"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "Restaurants",
+          "cachedResultName": "Restaurants"
+        },
+        "filterByFormula": "=AND({Active}, {Code} = '{{ String($('Read Input').first().json.restaurant ?? $('Read Input').first().json.r ?? '').toLowerCase().replace(/[^a-z0-9-]/g, '') || 'none' }}')",
+        "returnAll": false,
+        "limit": 1,
+        "options": {}
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "cb60fcd0-c916-4df3-90ba-e13776b40907",
+      "name": "Is Valid?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        896,
+        300
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "leftValue": "={{ !!$json.fields?.['Base ID'] && !!$('Read Input').first().json.batchId }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "b49f8724-58e7-4786-b6b9-2dd6aeca9385",
+      "name": "Get Config",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        1120,
+        200
+      ],
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "resource": "record",
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_DIRECTORY_BASE_ID"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "Config",
+          "cachedResultName": "Config"
+        },
+        "filterByFormula": "TRUE()",
+        "returnAll": true,
+        "options": {}
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "fbbfc3cd-99b0-4173-bd99-9acd292d058b",
+      "name": "Get Batch",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        1344,
+        200
+      ],
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "resource": "record",
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Find Restaurant').first().json.fields?.['Base ID'] || 'none' }}"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ 'Onboarding Batches' }}"
+        },
+        "filterByFormula": "=RECORD_ID() = '{{ $('Read Input').first().json.batchId || 'none' }}'",
+        "returnAll": true,
+        "options": {}
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "fe20dcab-3c24-4060-bd1b-cfc473af938c",
+      "name": "Get Docs",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        1568,
+        200
+      ],
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "resource": "record",
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Find Restaurant').first().json.fields?.['Base ID'] || 'none' }}"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ 'Onboarding Docs' }}"
+        },
+        "filterByFormula": "=FIND('{{ $('Get Batch').first().json.fields?.Batch || '#none#' }}', ARRAYJOIN({Batch}))",
+        "returnAll": true,
+        "options": {}
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "9e0e740d-0c98-4fd1-869b-1e06872a4b08",
+      "name": "Get Old Proposals",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        1792,
+        200
+      ],
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "resource": "record",
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Find Restaurant').first().json.fields?.['Base ID'] || 'none' }}"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ 'Proposed Suppliers' }}"
+        },
+        "filterByFormula": "=FIND('{{ $('Get Batch').first().json.fields?.Batch || '#none#' }}', ARRAYJOIN({Batch}))",
+        "returnAll": true,
+        "options": {}
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "fbb28c53-258f-4f4f-997b-63d5e4df2cc3",
+      "name": "Get Suppliers",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        2016,
+        200
+      ],
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "resource": "record",
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Find Restaurant').first().json.fields?.['Base ID'] || 'none' }}"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "Suppliers"
+        },
+        "filterByFormula": "TRUE()",
+        "returnAll": true,
+        "options": {}
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "0c9bfcea-9096-4c90-8c86-39fbf6fb5e3a",
+      "name": "Get Items",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        2240,
+        200
+      ],
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "resource": "record",
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Find Restaurant').first().json.fields?.['Base ID'] || 'none' }}"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "Items"
+        },
+        "filterByFormula": "TRUE()",
+        "returnAll": true,
+        "options": {}
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "84a2ae28-095e-460d-9de4-ac391e21f0b1",
+      "name": "Build Catalog",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2464,
+        200
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "// Catalog onboarding: one month of extracted supplier documents -> proposed Suppliers + Items.\n// Input docs use the R2a extraction shape (Read PDF / Read Image JSON).\n// Pure functions, no n8n objects, so the same code runs in a Code node and in node tests.\n\nconst DAYS = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת'];\nconst QTY_TYPES = ['delivery_note', 'tax_invoice', 'tax_invoice_receipt'];\nconst PACK_UNITS = ['קרטון', 'ארגז', 'שק', 'חבילה', 'מגש', 'דלי', 'בקבוק', 'פחית'];\n\n// ---------- text helpers ----------\nconst clean = s => String(s || '')\n  .replace(/[׳״'\"`]/g, '')\n  .replace(/[.,;:()\\[\\]\\-_/\\\\]+/g, ' ')\n  .replace(/\\s+/g, ' ').trim().toLowerCase();\n\nfunction normUnit(u) {\n  const x = clean(u).replace(/\\s/g, '');\n  if (!x) return null;\n  if (/^(קג|קילו|קילוגרם|kg|ק)$/.test(x)) return 'ק\"ג';\n  if (/^(יח|יחי|יחידה|יחידות|יחיד|unit|pcs|יחד)$/.test(x)) return 'יחידה';\n  if (/^(ליטר|ל|ltr|l|ליט)$/.test(x)) return 'ליטר';\n  if (/^(קרטון|קרט|קר|קרטונים)$/.test(x)) return 'קרטון';\n  if (/^(ארגז|ארג|ארגזים)$/.test(x)) return 'ארגז';\n  if (/^(שק|שקים|שקית)$/.test(x)) return 'שק';\n  if (/^(חבילה|חב|חבילות|מארז)$/.test(x)) return 'חבילה';\n  if (/^(מגש|מגשים)$/.test(x)) return 'מגש';\n  if (/^(דלי|דליים)$/.test(x)) return 'דלי';\n  if (/^(פח|פחים)$/.test(x)) return 'פח';\n  if (/^(בקבוק|בקבוקים)$/.test(x)) return 'בקבוק';\n  return String(u).trim();\n}\n\n// Unit printed with the pack size (\"שק 25 ק\\\"ג\", \"פח 18 ל'\", \"ארגז 6 קג\"): pack word -> unit, the rest is a pack hint.\nfunction splitUnit(u) {\n  const s = String(u || '').replace(/[׳״'\"`]/g, '').replace(/\\s+/g, ' ').trim();\n  const m = s.match(/^([א-תa-z]+)\\s*(\\d+(?:[.,]\\d+)?\\s*[xX×*]?\\s*\\d*(?:[.,]\\d+)?\\s*[א-תa-z]*)$/i);\n  if (m) {\n    const word = normUnit(m[1]);\n    if (PACK_UNITS.includes(word) || ['פח', 'בקבוק'].includes(word)) return { unit: word, hint: m[1] + ' ' + m[2] };\n  }\n  return { unit: normUnit(u), hint: null };\n}\n\n// Israeli company / dealer number check digit (same rule as R2a).\nfunction validTaxId(id) {\n  const d = String(id || '').replace(/\\D/g, '');\n  if (d.length < 8 || d.length > 9) return false;\n  const p = d.padStart(9, '0');\n  let sum = 0;\n  for (let i = 0; i < 9; i++) { let n = +p[i] * (i % 2 ? 2 : 1); sum += n > 9 ? n - 9 : n; }\n  return sum % 10 === 0;\n}\n\n// A line that only points at a delivery note (consolidated monthly invoice).\nconst isDeliveryRef = desc => /(תעודת\\s*משלוח|ת\\.?\\s*משלוח|תמ\\s*\\d|ת\\.מ|delivery note)/i.test(String(desc || '').replace(/[\"׳״']/g, ''));\n\n// Pack size printed in the description: \"6X1 ליטר\", \"קרטון 12 יח'\", \"ארגז 8 קג\", \"שק 25 ק\\\"ג\".\nfunction parsePack(desc) {\n  const s = String(desc || '').replace(/[\"׳״']/g, '');\n  let m = s.match(/(\\d+)\\s*[xX×*]\\s*(\\d+(?:\\.\\d+)?)\\s*(קג|קילו|ליטר|ל|גר|גרם|מל|יח)?/);\n  if (m) return { count: +m[1], inner: +m[2], innerUnit: m[3] || null };\n  m = s.match(/(\\d+(?:\\.\\d+)?)\\s*(קג|קילו)(?![א-ת])/);\n  if (m) return { weightKg: +m[1] };\n  m = s.match(/(\\d+(?:\\.\\d+)?)\\s*(ליטר|ל)(?![א-ת])/);\n  if (m) return { liters: +m[1] };\n  m = s.match(/(\\d+)\\s*(יח|יחידות)(?![א-ת])/);\n  if (m) return { count: +m[1] };\n  return null;\n}\n\n// Proposed Count Unit + Pack Size for the purchase unit. Count Unit: ק\"ג / ליטר / יחידה, or the pack itself\n// (ארגז, קרטון...) when the size is unknown – Airtable gets the new choice through typecast.\nfunction proposeUnits(purchaseUnit, descriptions) {\n  if (['ק\"ג', 'ליטר', 'יחידה'].includes(purchaseUnit)) {\n    return { countUnit: purchaseUnit, packName: purchaseUnit, packSize: 1, sure: true };\n  }\n  for (const d of descriptions) {\n    const p = parsePack(d);\n    if (!p) continue;\n    if (p.count) return { countUnit: 'יחידה', packName: purchaseUnit, packSize: p.count, sure: true };\n    if (p.weightKg) return { countUnit: 'ק\"ג', packName: purchaseUnit, packSize: p.weightKg, sure: true };\n    if (p.liters) return { countUnit: 'ליטר', packName: purchaseUnit, packSize: p.liters, sure: true };\n  }\n  // Size not printed: count in the purchase unit itself (mushrooms by the box). Pack size 1, the page can change it.\n  if (purchaseUnit) return { countUnit: purchaseUnit, packName: purchaseUnit, packSize: 1, sure: false, packAsUnit: true };\n  return { countUnit: null, packName: null, packSize: null, sure: false };\n}\n\nconst mostFrequent = arr => {\n  const c = new Map();\n  for (const x of arr) if (x != null && x !== '') c.set(x, (c.get(x) || 0) + 1);\n  let best = null, n = 0;\n  for (const [k, v] of c) if (v > n) { best = k; n = v; }\n  return best;\n};\nconst round1 = x => Math.round(x * 10) / 10;\nconst dayIdx = iso => new Date(iso + 'T12:00:00Z').getUTCDay();\n\n// ---------- main ----------\nfunction buildCatalog(docs, opts = {}) {\n  const skipped = [];\n  const seen = new Set();\n  const usable = [];\n  for (const d of docs || []) {\n    const tag = `${d && d.supplier_name || '?'} ${d && d.doc_number || ''}`.trim();\n    if (!d || d.is_supplier_document === false) { skipped.push({ doc: tag, reason: 'לא מסמך ספק' }); continue; }\n    if (!QTY_TYPES.includes(d.doc_type)) { skipped.push({ doc: tag, reason: `סוג מסמך ${d.doc_type || 'לא ידוע'}` }); continue; }\n    if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(d.doc_date || '')) { skipped.push({ doc: tag, reason: 'אין תאריך' }); continue; }\n    const tax = String(d.supplier_tax_id || '').replace(/\\D/g, '');\n    const supKey = validTaxId(tax) ? 'tax:' + tax : 'name:' + clean(d.supplier_name);\n    if (supKey === 'name:') { skipped.push({ doc: tag, reason: 'אין שם ספק' }); continue; }\n    const dedupe = `${supKey}|${d.doc_type}|${clean(d.doc_number)}`;\n    if (d.doc_number && seen.has(dedupe)) { skipped.push({ doc: tag, reason: 'מסמך כפול' }); continue; }\n    seen.add(dedupe);\n    usable.push({ ...d, supKey, tax: validTaxId(tax) ? tax : null });\n  }\n\n  // name-only supplier that matches a tax-id supplier's name -> merge into it\n  const nameToTax = new Map();\n  for (const d of usable) if (d.tax) nameToTax.set(clean(d.supplier_name), d.supKey);\n  for (const d of usable) if (!d.tax && nameToTax.has(clean(d.supplier_name))) d.supKey = nameToTax.get(clean(d.supplier_name));\n\n  const dates = usable.map(d => d.doc_date).sort();\n  const start = opts.periodStart || dates[0] || null;\n  const end = opts.periodEnd || dates[dates.length - 1] || null;\n  const periodDays = start && end ? Math.round((Date.parse(end) - Date.parse(start)) / 864e5) + 1 : 0;\n  const weeks = periodDays / 7;\n\n  const bySup = new Map();\n  for (const d of usable) { if (!bySup.has(d.supKey)) bySup.set(d.supKey, []); bySup.get(d.supKey).push(d); }\n\n  const suppliers = [];\n  for (const [supKey, sdocs] of bySup) {\n    const notes = [];\n    const withLines = t => sdocs.filter(d => d.doc_type === t && (d.lines || []).some(l => !isDeliveryRef(l.description)));\n    const dn = withLines('delivery_note');\n    const inv = [...withLines('tax_invoice'), ...withLines('tax_invoice_receipt')];\n    // Quantities from delivery notes when there are any, so the same goods are not counted twice.\n    const qtyDocs = dn.length ? dn : inv;\n    const qtySource = dn.length ? 'delivery_note' : (inv.length ? 'invoice' : null);\n    const consolidated = sdocs.some(d => d.doc_type !== 'delivery_note' &&\n      (d.lines || []).length > 0 && (d.lines || []).every(l => isDeliveryRef(l.description)));\n    if (consolidated && !dn.length) notes.push('חשבונית מרכזת בלי פירוט פריטים – צריך את תעודות המשלוח');\n    if (!qtySource) notes.push('אין שורות פריטים במסמכים של הספק');\n\n    // items\n    const items = new Map();\n    const add = (l, d, forQty) => {\n      if (isDeliveryRef(l.description)) return;\n      const code = l.item_code ? String(l.item_code).trim() : null;\n      const key = code ? 'code:' + code : 'desc:' + clean(l.description);\n      if (key === 'desc:') return;\n      if (!items.has(key)) items.set(key, { key, itemCode: code, descriptions: [], packHints: [], units: [], qtyLines: [], prices: [] });\n      const it = items.get(key);\n      const su = splitUnit(l.unit);\n      if (forQty) {\n        it.descriptions.push(String(l.description || '').trim());\n        if (su.hint) it.packHints.push(su.hint);\n        it.units.push(su.unit);\n        if (typeof l.qty === 'number' && l.qty > 0) it.qtyLines.push({ qty: l.qty, unit: su.unit, date: d.doc_date });\n      }\n      if (typeof l.unit_price === 'number' && l.unit_price > 0) it.prices.push({ price: l.unit_price, unit: su.unit, date: d.doc_date });\n    };\n    for (const d of qtyDocs) for (const l of d.lines || []) add(l, d, true);\n    // prices from the other documents too (delivery notes often have none)\n    for (const d of sdocs) if (!qtyDocs.includes(d)) for (const l of d.lines || []) if (items.has(l.item_code ? 'code:' + String(l.item_code).trim() : 'desc:' + clean(l.description))) add(l, d, false);\n\n    const outItems = [];\n    for (const it of items.values()) {\n      const inotes = [];\n      const purchaseUnit = mostFrequent(it.units) || null;\n      const unitsSeen = [...new Set(it.units.filter(Boolean))];\n      if (!purchaseUnit) inotes.push('לא מודפסת יחידה');\n      if (unitsSeen.length > 1) inotes.push('נקנה ביחידות שונות: ' + unitsSeen.join(', '));\n      const u = proposeUnits(purchaseUnit, [...it.packHints, ...it.descriptions]);\n      if (u.packAsUnit) inotes.push(`נספר ב${purchaseUnit} (לא כתוב כמה יש ב${purchaseUnit}). אפשר לשנות לק\"ג או ליחידה`);\n\n      // quantity in purchase units; lines in the count unit are converted when the pack size is known\n      let total = 0, unconverted = 0;\n      for (const q of it.qtyLines) {\n        if (q.unit === purchaseUnit || (!q.unit && unitsSeen.length <= 1)) total += q.qty;\n        else if (u.packSize && q.unit === u.countUnit) total += q.qty / u.packSize;\n        else unconverted++;\n      }\n      if (unconverted) inotes.push(`${unconverted} שורות ביחידה אחרת לא נספרו`);\n      const deliveries = new Set(it.qtyLines.map(q => q.date)).size;\n      let dailyUsage = null;\n      if (u.packSize && periodDays >= 7 && deliveries >= 2) dailyUsage = round1(total * u.packSize / periodDays);\n      else if (deliveries < 2) inotes.push('הוזמן פעם אחת בתקופה – אין הערכת צריכה');\n\n      const lp = it.prices.filter(p => p.unit === purchaseUnit || !p.unit).sort((a, b) => a.date < b.date ? 1 : -1)[0];\n      outItems.push({\n        key: it.key, itemCode: it.itemCode,\n        name: mostFrequent(it.descriptions),\n        aliases: [...new Set(it.descriptions)],\n        purchaseUnit, countUnit: u.countUnit, packName: u.packName, packSize: u.packSize,\n        deliveries, totalPurchased: round1(total), dailyUsage,\n        lastPrice: lp ? lp.price : null, lastPriceDate: lp ? lp.date : null,\n        notes: inotes,\n      });\n    }\n    outItems.sort((a, b) => b.deliveries - a.deliveries || (a.name < b.name ? -1 : 1));\n\n    // delivery weekdays: a weekday counts if it appears in at least half of the weeks (min 2 times)\n    const ddates = [...new Set((qtyDocs.length ? qtyDocs : sdocs).map(d => d.doc_date))];\n    const hist = Array(7).fill(0);\n    for (const iso of ddates) hist[dayIdx(iso)]++;\n    const need = Math.max(2, Math.floor(weeks / 2));\n    const deliveryDays = DAYS.filter((_, i) => hist[i] >= need);\n    const lead = opts.leadDays == null ? 1 : opts.leadDays;\n    const orderDays = [...new Set(deliveryDays.map(name => {\n      let i = (DAYS.indexOf(name) - lead + 70) % 7;\n      if (i === 6) i = 5; // no orders on Saturday -> Friday\n      return DAYS[i];\n    }))].sort((a, b) => DAYS.indexOf(a) - DAYS.indexOf(b));\n    if (!deliveryDays.length && ddates.length) notes.push('אין יום אספקה קבוע');\n\n    suppliers.push({\n      key: supKey,\n      name: mostFrequent(sdocs.map(d => String(d.supplier_name || '').trim())),\n      nameVariants: [...new Set(sdocs.map(d => String(d.supplier_name || '').trim()))],\n      taxId: sdocs.find(d => d.tax) ? sdocs.find(d => d.tax).tax : null,\n      docs: sdocs.length, deliveryDates: ddates.length, qtySource,\n      deliveryDays, orderDaysSuggested: orderDays, leadDaysSuggested: lead,\n      notes, items: outItems,\n    });\n  }\n  suppliers.sort((a, b) => b.items.length - a.items.length);\n  return { period: { start, end, days: periodDays }, suppliers, skipped };\n}\n\n// ---------- merge groups returned by Claude ----------\n// clusters: [{ supplierKey, groups: [{ keys: [...], name, category, storage }] }]\n// Keys that are unknown, belong to another supplier, or already used are ignored (reported).\nfunction applyClusters(catalog, clusters, opts = {}) {\n  const problems = [];\n  const periodDays = catalog.period.days;\n  for (const sup of catalog.suppliers) {\n    const c = (clusters || []).find(x => x.supplierKey === sup.key);\n    if (!c) continue;\n    const byKey = new Map(sup.items.map(i => [i.key, i]));\n    const used = new Set();\n    const merged = [];\n    for (const g of c.groups || []) {\n      const members = [];\n      for (const k of g.keys || []) {\n        if (!byKey.has(k)) { problems.push(`${sup.name}: מפתח לא מוכר ${k}`); continue; }\n        if (used.has(k)) { problems.push(`${sup.name}: ${k} בשתי קבוצות`); continue; }\n        used.add(k); members.push(byKey.get(k));\n      }\n      if (!members.length) continue;\n      const base = { ...members.sort((a, b) => b.deliveries - a.deliveries)[0] };\n      const notes = [...base.notes];\n      let total = base.totalPurchased;\n      for (const m of members.slice(1)) {\n        if (m.purchaseUnit === base.purchaseUnit) total += m.totalPurchased;\n        else notes.push(`\"${m.name}\" נקנה ב${m.purchaseUnit || 'יחידה לא ידועה'} – לא חובר לכמות`);\n      }\n      const aliases = [...new Set(members.flatMap(m => m.aliases))];\n      const deliveries = members.reduce((s, m) => s + m.deliveries, 0);\n      merged.push({\n        ...base,\n        key: members.map(m => m.key).join('+'),\n        name: (g.name || base.name || '').trim(),\n        aliases, category: g.category || null, storage: g.storage || null,\n        totalPurchased: round1(total), deliveries,\n        dailyUsage: base.packSize && periodDays >= 7 && deliveries >= 2 ? round1(total * base.packSize / periodDays) : base.dailyUsage,\n        mergedFrom: members.length, notes,\n      });\n    }\n    for (const it of sup.items) if (!used.has(it.key)) merged.push(it);\n    merged.sort((a, b) => b.deliveries - a.deliveries || (a.name < b.name ? -1 : 1));\n    sup.items = merged;\n    if (c.category) sup.category = c.category;\n  }\n  return { catalog, problems };\n}\n\n// ---------- R4b: read the batch's documents and build the catalog ----------\nconst sel = v => v && typeof v === 'object' ? v.name : (v || '');\nconst all = n => { try { return $(n).all().map(i => i.json).filter(r => r && r.id); } catch (e) { return []; } };\nconst inp = $('Read Input').first().json;\nconst batch = all('Get Batch').find(r => r.id === inp.batchId);\nif (!batch) throw new Error('Onboarding batch not found: ' + inp.batchId);\nif (sel(batch.fields.Status) === 'Approved') throw new Error('Batch already approved, not rebuilding: ' + inp.batchId);\n\nconst docRecs = all('Get Docs').filter(r => (r.fields.Batch || []).includes(batch.id));\nconst readRecs = docRecs.filter(r => sel(r.fields.Status) === 'Read');\nconst docs = [];\nconst unreadable = docRecs.filter(r => sel(r.fields.Status) !== 'Read')\n  .map(r => ({ doc: r.fields['File Name'] || r.fields.Doc || r.id, reason: r.fields.Note || 'לא נקרא' }));\nfor (const r of readRecs) {\n  try { docs.push(JSON.parse(r.fields['Raw JSON'])); }\n  catch (e) { unreadable.push({ doc: r.fields['File Name'] || r.fields.Doc || r.id, reason: 'JSON לא תקין' }); }\n}\nconst catalog = buildCatalog(docs, { leadDays: 1 });\n\n// one Claude call per supplier with items: merge spellings, name, storage, category\nconst prompts = catalog.suppliers.filter(s => s.items.length).map(s => ({\n  supplierKey: s.key,\n  text: 'These are item lines from one month of documents of one Israeli food supplier: ' + s.name + '.\\n' +\n    'Each entry is one item key with the names printed on the documents, the purchase unit and how many deliveries had it.\\n' +\n    'Group keys that are the SAME product (spelling, abbreviation, geresh, size text, word order). Do not group different\\n' +\n    'products (cherry tomatoes ≠ tomatoes, white flour ≠ whole wheat flour, different sizes or brands of a packed product).\\n' +\n    'When unsure, keep them apart. For every group give a short clean Hebrew name the kitchen staff would use, a storage\\n' +\n    'place, and for the whole supplier one category.\\n' +\n    'Return ONLY JSON:\\n' +\n    '{\"category\": \"ירקות ופירות|בשר ועוף|דגים|מוצרי חלב|יבשים|אחר\",\\n' +\n    ' \"groups\": [{\"keys\": [\"...\"], \"name\": \"...\", \"storage\": \"חדר ירקות|מקרר|מקפיא|מחסן יבש\"}]}\\n' +\n    'Every key must appear in exactly one group (a group may have one key).\\n\\nItems:\\n' +\n    s.items.map(i => JSON.stringify({ key: i.key, names: i.aliases, unit: i.purchaseUnit, code: i.itemCode, deliveries: i.deliveries })).join('\\n'),\n}));\n\nreturn [{ json: {\n  restaurant: inp.restaurant, batchId: batch.id, batchName: batch.fields.Batch || batch.id, token: batch.fields.Token || '',\n  docsTotal: docRecs.length, docsRead: docs.length, unreadable, catalog, prompts, hasPrompts: prompts.length > 0,\n} }];\n"
+      }
+    },
+    {
+      "id": "69c3347a-8da6-464c-b574-c926088ce36a",
+      "name": "Stop: Unknown Restaurant Or Batch",
+      "type": "n8n-nodes-base.stopAndError",
+      "typeVersion": 1,
+      "position": [
+        1120,
+        500
+      ],
+      "parameters": {
+        "errorMessage": "קוד מסעדה לא מוכר, מסעדה לא פעילה או מזהה העלאה חסר. לא נבנה קטלוג."
+      }
+    },
+    {
+      "id": "276c9494-22ca-4308-85c1-747e8033a24c",
+      "name": "Ask Claude?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2688,
+        200
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "leftValue": "={{ $json.hasPrompts }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "2e885856-4a7e-42a5-b8b9-b6cc55115e7c",
+      "name": "Split Prompts",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1.1,
+      "position": [
+        2912,
+        100
+      ],
+      "parameters": {
+        "fieldToSplitOut": "prompts",
+        "options": {}
+      }
+    },
+    {
+      "id": "c8b45226-6595-433a-b0d2-80cc194626d6",
+      "name": "Merge Items",
+      "type": "@n8n/n8n-nodes-langchain.anthropic",
+      "typeVersion": 1,
+      "position": [
+        3136,
+        100
+      ],
+      "parameters": {
+        "resource": "text",
+        "operation": "message",
+        "modelId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "claude-sonnet-5-5"
+        },
+        "messages": {
+          "values": [
+            {
+              "content": "={{ $json.text }}",
+              "role": "user"
+            }
+          ]
+        },
+        "simplify": true,
+        "options": {
+          "maxTokens": 8000
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "65f470b1-defb-44f5-aa4c-a6efdd95af2c",
+      "name": "Apply Merge",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3360,
+        200
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "// catalog_core.js (part): clean, round1, applyClusters\nconst clean = s => String(s || '')\n  .replace(/[׳״'\"`]/g, '')\n  .replace(/[.,;:()\\[\\]\\-_/\\\\]+/g, ' ')\n  .replace(/\\s+/g, ' ').trim().toLowerCase();\nconst round1 = x => Math.round(x * 10) / 10;\n\n// ---------- merge groups returned by Claude ----------\n// clusters: [{ supplierKey, groups: [{ keys: [...], name, category, storage }] }]\n// Keys that are unknown, belong to another supplier, or already used are ignored (reported).\nfunction applyClusters(catalog, clusters, opts = {}) {\n  const problems = [];\n  const periodDays = catalog.period.days;\n  for (const sup of catalog.suppliers) {\n    const c = (clusters || []).find(x => x.supplierKey === sup.key);\n    if (!c) continue;\n    const byKey = new Map(sup.items.map(i => [i.key, i]));\n    const used = new Set();\n    const merged = [];\n    for (const g of c.groups || []) {\n      const members = [];\n      for (const k of g.keys || []) {\n        if (!byKey.has(k)) { problems.push(`${sup.name}: מפתח לא מוכר ${k}`); continue; }\n        if (used.has(k)) { problems.push(`${sup.name}: ${k} בשתי קבוצות`); continue; }\n        used.add(k); members.push(byKey.get(k));\n      }\n      if (!members.length) continue;\n      const base = { ...members.sort((a, b) => b.deliveries - a.deliveries)[0] };\n      const notes = [...base.notes];\n      let total = base.totalPurchased;\n      for (const m of members.slice(1)) {\n        if (m.purchaseUnit === base.purchaseUnit) total += m.totalPurchased;\n        else notes.push(`\"${m.name}\" נקנה ב${m.purchaseUnit || 'יחידה לא ידועה'} – לא חובר לכמות`);\n      }\n      const aliases = [...new Set(members.flatMap(m => m.aliases))];\n      const deliveries = members.reduce((s, m) => s + m.deliveries, 0);\n      merged.push({\n        ...base,\n        key: members.map(m => m.key).join('+'),\n        name: (g.name || base.name || '').trim(),\n        aliases, category: g.category || null, storage: g.storage || null,\n        totalPurchased: round1(total), deliveries,\n        dailyUsage: base.packSize && periodDays >= 7 && deliveries >= 2 ? round1(total * base.packSize / periodDays) : base.dailyUsage,\n        mergedFrom: members.length, notes,\n      });\n    }\n    for (const it of sup.items) if (!used.has(it.key)) merged.push(it);\n    merged.sort((a, b) => b.deliveries - a.deliveries || (a.name < b.name ? -1 : 1));\n    sup.items = merged;\n    if (c.category) sup.category = c.category;\n  }\n  return { catalog, problems };\n}\n\n// ---------- R4b: apply Claude's groups, match existing data, build the rows and the alert ----------\nconst sel = v => v && typeof v === 'object' ? v.name : (v || '');\nconst all = n => { try { return $(n).all().map(i => i.json).filter(r => r && r.id); } catch (e) { return []; } };\nconst tryAll = n => { try { return $(n).all().map(i => i.json); } catch (e) { return []; } };\nconst CATS = ['ירקות ופירות', 'בשר ועוף', 'דגים', 'מוצרי חלב', 'יבשים', 'אחר'];\nconst STORAGES = ['חדר ירקות', 'מקרר', 'מקפיא', 'מחסן יבש'];\nconst esc = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\nfunction modelText(j) {\n  if (!j) return '';\n  if (typeof j === 'string') return j;\n  if (Array.isArray(j.content)) return j.content.map(c => (c && c.text) || '').join('\\n');\n  if (typeof j.content === 'string') return j.content;\n  if (typeof j.text === 'string') return j.text;\n  if (typeof j.output === 'string') return j.output;\n  if (Array.isArray(j.output)) return j.output.map(c => (c && (c.text || (c.content && modelText(c)))) || '').join('\\n');\n  if (j.message && j.message.content) return modelText(j.message);\n  return '';\n}\nfunction parseModel(text) {\n  const t = String(text || '').replace(/```(?:json)?/gi, '');\n  const a = t.indexOf('{'), b = t.lastIndexOf('}');\n  if (a < 0 || b <= a) return null;\n  try { return JSON.parse(t.slice(a, b + 1)); } catch (e) { return null; }\n}\n\nconst B = $('Build Catalog').first().json;\nconst catalog = B.catalog;\n\n// Claude answers, paired with the prompts by position (the node continues on error, one item per prompt)\nconst asked = tryAll('Split Prompts');\nconst answers = tryAll('Merge Items');\nconst clusters = [];\nasked.forEach((a, i) => {\n  const sup = catalog.suppliers.find(s => s.key === a.supplierKey);\n  const j = parseModel(modelText(answers[i]));\n  if (!j || !Array.isArray(j.groups)) {\n    if (sup) sup.notes.push('איחוד הכתיבים לא הצליח – כל כתיב מופיע כפריט נפרד');\n    return;\n  }\n  clusters.push({\n    supplierKey: a.supplierKey,\n    category: CATS.includes(j.category) ? j.category : null,\n    groups: j.groups.filter(g => g && Array.isArray(g.keys)).map(g => ({\n      keys: g.keys.map(String), name: String(g.name || '').slice(0, 80), storage: STORAGES.includes(g.storage) ? g.storage : null,\n    })),\n  });\n});\nconst { problems } = applyClusters(catalog, clusters);\n\n// existing suppliers (tax id, then name) and their items (name or alias)\nconst exSup = all('Get Suppliers');\nconst exItems = all('Get Items');\nconst digits = s => String(s || '').replace(/\\D/g, '');\nfor (const s of catalog.suppliers) {\n  const names = [s.name, ...(s.nameVariants || [])].map(clean);\n  const m = (s.taxId && exSup.find(r => digits(r.fields['Tax ID']) === s.taxId)) ||\n    exSup.find(r => names.includes(clean(r.fields.Supplier)));\n  if (!m) continue;\n  s.existingSupplierId = m.id;\n  s.existingSupplierName = m.fields.Supplier || '';\n  const pool = exItems.filter(r => (r.fields.Supplier || []).includes(m.id));\n  for (const it of s.items) {\n    const want = new Set([it.name, ...(it.aliases || [])].map(clean));\n    const hit = pool.find(r => [r.fields.Item, ...String(r.fields.Aliases || '').split('\\n')].some(n => n && want.has(clean(n))));\n    if (hit) { it.existingItemId = hit.id; it.existingItemName = hit.fields.Item || ''; }\n  }\n}\n\n// Proposed Suppliers rows (Catalog JSON under 90,000 chars)\nconst rows = catalog.suppliers.map(s => {\n  let json = JSON.stringify(s);\n  if (json.length > 90000) {\n    s.items.forEach(i => { if (i.aliases && i.aliases.length > 10) i.aliases = i.aliases.slice(0, 10); });\n    s.notes.push('רשימת הכתיבים קוצרה ל-10 לכל פריט');\n    json = JSON.stringify(s);\n  }\n  return {\n    Proposal: (s.name || s.key) + ' – ' + B.batchName, Batch: [B.batchId], 'Supplier Key': s.key,\n    'Supplier Name': s.name || '', 'Tax ID': s.taxId || '', 'Existing Supplier': s.existingSupplierId ? [s.existingSupplierId] : [],\n    'Items Count': s.items.length, 'Catalog JSON': json.slice(0, 99000), Status: 'Pending',\n  };\n});\nconst oldIds = all('Get Old Proposals').filter(r => (r.fields.Batch || []).includes(B.batchId)).map(r => ({ id: r.id }));\n\n// batch fields\nconst dm = iso => iso ? iso.slice(8, 10) + '/' + iso.slice(5, 7) : '?';\nconst p = catalog.period;\nconst period = p.start ? dm(p.start) + '–' + dm(p.end) + ', ' + p.days + ' ימים' : '';\nconst skipped = [...B.unreadable, ...catalog.skipped];\nconst notes = [\n  ...skipped.map(x => 'דולג: ' + x.doc + ' – ' + x.reason),\n  ...problems.map(x => 'איחוד: ' + x),\n].join('\\n').slice(0, 20000);\nconst itemsAll = catalog.suppliers.flatMap(s => s.items);\nconst noUnit = itemsAll.filter(i => !i.countUnit).length;\nconst byPack = itemsAll.filter(i => i.countUnit && i.countUnit === i.packName && !['ק\"ג', 'ליטר', 'יחידה'].includes(i.countUnit)).length;\n\n// alert\nconst rest = ($('Find Restaurant').first().json.fields || {});\nconst cfg = ($('Get Config').first().json.fields || {});\nconst base = String(cfg['n8n Base URL'] || 'https://YOUR-N8N.app.n8n.cloud').trim().replace(/\\/+$/, '');\nconst link = base + '/webhook/YOUR_CATALOG_PAGE_WEBHOOK_ID/pilot-catalog/' + B.restaurant + '?b=' + B.batchId + '&t=' + B.token;\nconst lines = [\n  '<b>קטלוג מוכן לאישור – ' + esc(rest.Name || B.restaurant) + '</b>',\n  catalog.suppliers.length + ' ספקים, ' + itemsAll.length + ' פריטים מתוך ' + B.docsRead + ' מסמכים' + (period ? ' (' + esc(period) + ')' : ''),\n];\nif (noUnit) lines.push(noUnit + ' פריטים בלי יחידה – צריך להשלים בדף');\nif (byPack) lines.push(byPack + ' פריטים נספרים באריזה (ארגז/קרטון) – כדאי לבדוק');\nif (skipped.length) lines.push(skipped.length + ' מסמכים דולגו');\nif (problems.length || clusters.length < asked.length) lines.push('יש הערות באיחוד – פרטים בדף');\nlines.push('', '<a href=\"' + esc(link) + '\">לבדיקה ואישור</a>');\n\nreturn [{ json: {\n  rows, oldIds,\n  batchUpdate: { id: B.batchId, Status: 'Ready', 'Docs Read': B.docsRead, 'Docs Skipped': skipped.length, Period: period, Notes: notes },\n  chatId: String(cfg['Alert Chat ID'] || 'YOUR_TELEGRAM_CHAT_ID'),\n  alert: lines.join('\\n'),\n} }];\n"
+      }
+    },
+    {
+      "id": "af88c267-eec4-4a4a-b017-4e3d3f02f34b",
+      "name": "Old Proposals",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1.1,
+      "position": [
+        3584,
+        0
+      ],
+      "parameters": {
+        "fieldToSplitOut": "oldIds",
+        "options": {}
+      }
+    },
+    {
+      "id": "d25b43bf-8004-4cb3-a26a-a325da4b134a",
+      "name": "Delete Old Proposals",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        3808,
+        0
+      ],
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "resource": "record",
+        "operation": "deleteRecord",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Find Restaurant').first().json.fields?.['Base ID'] || 'none' }}"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ 'Proposed Suppliers' }}"
+        },
+        "id": "={{ $json.id }}"
+      }
+    },
+    {
+      "id": "f0aa3f9c-f17b-4c8e-b534-134d02d0c9c6",
+      "name": "Proposal Rows",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1.1,
+      "position": [
+        3584,
+        200
+      ],
+      "parameters": {
+        "fieldToSplitOut": "rows",
+        "options": {}
+      }
+    },
+    {
+      "id": "d64c8696-6f7b-4d91-a160-fb0f626bcc17",
+      "name": "Create Proposals",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        3808,
+        200
+      ],
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "resource": "record",
+        "operation": "create",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Find Restaurant').first().json.fields?.['Base ID'] || 'none' }}"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ 'Proposed Suppliers' }}"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "matchingColumns": [],
+          "value": {},
+          "schema": [
+            {
+              "id": "Proposal",
+              "displayName": "Proposal",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Batch",
+              "displayName": "Batch",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Supplier Key",
+              "displayName": "Supplier Key",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Supplier Name",
+              "displayName": "Supplier Name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Tax ID",
+              "displayName": "Tax ID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Existing Supplier",
+              "displayName": "Existing Supplier",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Items Count",
+              "displayName": "Items Count",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Catalog JSON",
+              "displayName": "Catalog JSON",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Status",
+              "displayName": "Status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ]
+        },
+        "options": {
+          "typecast": true
+        }
+      }
+    },
+    {
+      "id": "eefd420d-2d48-44f9-9c69-40596ca5c092",
+      "name": "Batch Ready",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        3584,
+        400
+      ],
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "resource": "record",
+        "operation": "update",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Find Restaurant').first().json.fields?.['Base ID'] || 'none' }}"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ 'Onboarding Batches' }}"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "matchingColumns": [
+            "id"
+          ],
+          "value": {
+            "id": "={{ $json.batchUpdate['id'] }}",
+            "Status": "={{ $json.batchUpdate['Status'] }}",
+            "Docs Read": "={{ $json.batchUpdate['Docs Read'] }}",
+            "Docs Skipped": "={{ $json.batchUpdate['Docs Skipped'] }}",
+            "Period": "={{ $json.batchUpdate['Period'] }}",
+            "Notes": "={{ $json.batchUpdate['Notes'] }}"
+          },
+          "schema": [
+            {
+              "id": "id",
+              "displayName": "id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Status",
+              "displayName": "Status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Docs Read",
+              "displayName": "Docs Read",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Docs Skipped",
+              "displayName": "Docs Skipped",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Period",
+              "displayName": "Period",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Notes",
+              "displayName": "Notes",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ]
+        },
+        "options": {
+          "typecast": true
+        }
+      }
+    },
+    {
+      "id": "14fde22c-15e8-4c4c-819b-af46a0a07a3e",
+      "name": "Send Link",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        3808,
+        400
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "sendMessage",
+        "chatId": "={{ $('Apply Merge').first().json.chatId }}",
+        "text": "={{ $('Apply Merge').first().json.alert }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "disable_web_page_preview": true,
+          "parse_mode": "HTML"
+        }
+      }
+    },
+    {
+      "id": "9c4dc01b-fae8-4b3f-a8d0-9bb35be7b555",
+      "name": "Sticky Note fcd14040",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        0,
+        -320
+      ],
+      "parameters": {
+        "content": "## R4b – Catalog Proposal\nנקרא מ-R4a עם קוד מסעדה ומזהה העלאה (או הרצה ידנית: למלא Batch To Re-run).\nOnboarding Docs (Read) → buildCatalog → Claude מאחד כתיבים לכל ספק → applyClusters → התאמה לספקים ופריטים קיימים → Proposed Suppliers (Pending). הצעות קודמות של אותה העלאה נמחקות.\nהעלאה → Ready + טלגרם עם קישור לדף האישור (R4c). העלאה שאושרה לא נבנית מחדש.",
+        "color": 4,
+        "width": 520,
+        "height": 200
+      }
+    }
+  ],
+  "connections": {
+    "From R4a": {
+      "main": [
+        [
+          {
+            "node": "Read Input",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Input": {
+      "main": [
+        [
+          {
+            "node": "Find Restaurant",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Re-run Batch": {
+      "main": [
+        [
+          {
+            "node": "Batch To Re-run",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Batch To Re-run": {
+      "main": [
+        [
+          {
+            "node": "Read Input",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find Restaurant": {
+      "main": [
+        [
+          {
+            "node": "Is Valid?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Valid?": {
+      "main": [
+        [
+          {
+            "node": "Get Config",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Stop: Unknown Restaurant Or Batch",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Config": {
+      "main": [
+        [
+          {
+            "node": "Get Batch",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Batch": {
+      "main": [
+        [
+          {
+            "node": "Get Docs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Docs": {
+      "main": [
+        [
+          {
+            "node": "Get Old Proposals",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Old Proposals": {
+      "main": [
+        [
+          {
+            "node": "Get Suppliers",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Suppliers": {
+      "main": [
+        [
+          {
+            "node": "Get Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Items": {
+      "main": [
+        [
+          {
+            "node": "Build Catalog",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Catalog": {
+      "main": [
+        [
+          {
+            "node": "Ask Claude?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ask Claude?": {
+      "main": [
+        [
+          {
+            "node": "Split Prompts",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Apply Merge",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split Prompts": {
+      "main": [
+        [
+          {
+            "node": "Merge Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge Items": {
+      "main": [
+        [
+          {
+            "node": "Apply Merge",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Apply Merge": {
+      "main": [
+        [
+          {
+            "node": "Old Proposals",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Proposal Rows",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Batch Ready",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Old Proposals": {
+      "main": [
+        [
+          {
+            "node": "Delete Old Proposals",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Proposal Rows": {
+      "main": [
+        [
+          {
+            "node": "Create Proposals",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Batch Ready": {
+      "main": [
+        [
+          {
+            "node": "Send Link",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Jerusalem"
+  },
+  "pinData": {}
+}

@@ -1,0 +1,130 @@
+=<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<title>כמה אנשים בהופעות</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Heebo:wght@700;800&family=Assistant:wght@400;600;700&display=swap">
+<style>[hidden]{display:none!important}
+:root{--navy:#0B2153;--teal:#04858D;--teal-dark:#037A82;--coral:#F26B4F;--bg:#F7F5F2;--surface:#FFFFFF;--line:#E3E1DC;--ink:#0B2153;--muted:#5A6478;--chip:#E8F3F3;--warn-bg:#FDF0EC;--warn-ink:#9A3A24;--ok-bg:#E6F4EF;--ok-ink:#1E6B4F;--display:"Heebo","Arial",sans-serif;--body:"Assistant","Arial",sans-serif}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0A1327;--surface:#111D38;--line:#23304F;--ink:#EEF1F7;--muted:#A3ADC2;--chip:#0F2E3A;--warn-bg:#3A1F19;--warn-ink:#F6B7A6;--ok-bg:#12352B;--ok-ink:#9FE0C5;--teal-dark:#2BB3BB;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0A1327;--surface:#111D38;--line:#23304F;--ink:#EEF1F7;--muted:#A3ADC2;--chip:#0F2E3A;--warn-bg:#3A1F19;--warn-ink:#F6B7A6;--ok-bg:#12352B;--ok-ink:#9FE0C5;--teal-dark:#2BB3BB;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--body);font-size:17px;line-height:1.5}
+.wrap{max-width:560px;margin:0 auto;padding:12px max(16px,env(safe-area-inset-left,0px)) 140px}
+h1,h2{font-family:var(--display);margin:0;text-wrap:balance}
+h1{font-size:22px;font-weight:800} h2{font-size:18px;font-weight:700;margin:20px 0 8px}
+button,input,select{font:inherit;color:inherit}
+:is(button,a,select,input):focus-visible{outline:3px solid var(--coral);outline-offset:2px}
+.top{display:grid;gap:8px;padding-block:6px 4px}
+.sub{color:var(--muted);font-size:14px}
+label{display:grid;gap:4px;font-size:14px;color:var(--muted);font-weight:600}
+input,select{width:100%;min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:8px 10px;font-size:17px;color:var(--ink)}
+input.num{font-variant-numeric:tabular-nums;text-align:start}
+input::placeholder{color:var(--muted);opacity:.85;font-size:14px}
+.ev{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 14px;display:grid;grid-template-columns:1fr 156px;gap:6px 12px;align-items:center;margin-bottom:8px}
+.ev .when{font-size:14px;color:var(--muted);font-variant-numeric:tabular-nums}
+.ev b{display:block;font-size:16px;line-height:1.3}
+.ev input{min-height:44px}
+.chip{display:inline-block;font-size:12px;font-weight:700;padding:0 8px;border-radius:999px;background:var(--chip);color:var(--ink);margin-inline-start:6px}
+.chip.warn{background:var(--warn-bg);color:var(--warn-ink)}
+.empty{color:var(--muted);padding:12px 2px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px 14px;display:grid;gap:10px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.btn{min-height:48px;border-radius:12px;border:1px solid var(--line);background:var(--surface);font-weight:700;font-size:17px;cursor:pointer;width:100%}
+.btn.primary{background:var(--teal-dark);border-color:var(--teal-dark);color:#fff}
+.btn:disabled{opacity:.55;cursor:default}
+.bar{position:fixed;inset-inline:0;bottom:0;background:var(--surface);border-top:1px solid var(--line);padding:10px max(16px,env(safe-area-inset-left,0px)) calc(10px + env(safe-area-inset-bottom,0px))}
+.bar .in{max-width:560px;margin:0 auto;display:grid;gap:8px}
+#msg{font-size:15px;min-height:1em}
+#msg.err{color:var(--warn-ink)} #msg.good{color:var(--ok-ink)}
+</style>
+</head>
+<body>
+<main class="wrap" id="app"></main>
+<div class="bar" id="bar" hidden><div class="in">
+  <button class="btn primary" id="save" type="button">שמירה</button>
+  <div id="msg" role="status" aria-live="polite"></div>
+</div></div>
+<script>
+const DATA = {{ $json.dataJson }};
+const STATUS_HE = { 'Sold Out': 'אזלו הכרטיסים', 'Unavailable': 'לא זמין', 'Removed': 'ירד מהאתר' };
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const app = document.getElementById('app');
+const msg = document.getElementById('msg');
+const say = (text, kind) => { msg.textContent = text; msg.className = kind || ''; };
+
+function evRow(e, field) {
+  const chip = e.source === 'Manual' ? '<span class="chip">פרטי</span>' : (STATUS_HE[e.siteStatus] ? '<span class="chip' + (e.siteStatus === 'Sold Out' ? ' warn' : '') + '">' + esc(STATUS_HE[e.siteStatus]) + '</span>' : '');
+  const value = field === 'expected' ? e.expected : (e.actual != null ? e.actual : e.expected);
+  const label = field === 'expected' ? 'כמה אנשים צפויים' : 'כמה היו בפועל';
+  // past show with no actual yet: the expected value is prefilled and saving confirms it as actual
+  const pre = field === 'actual' && e.actual == null && e.expected != null;
+  return '<div class="ev" data-id="' + esc(e.id) + '" data-f="' + field + '"' + (pre ? ' data-pre="1"' : '') + '>' +
+    '<div><span class="when">' + esc(e.ddmm) + ' · ' + esc(e.day) + (e.time ? ' · ' + esc(e.time) : '') + '</span><b>' + esc(e.title) + chip + '</b></div>' +
+    '<label>' + label + '<input class="num" type="number" inputmode="numeric" min="0"' + (DATA.capacity ? ' max="' + esc(DATA.capacity) + '"' : '') + ' step="1" value="' + (value == null ? '' : esc(value)) + '"' +
+    (field === 'expected' ? ' placeholder="' + esc(e.placeholder || '') + '"' : '') + ' aria-label="' + esc(label + ': ' + e.title) + '"></label></div>';
+}
+
+if (!DATA.ok) {
+  app.innerHTML = '<div class="top"><h1>הקישור לא תקין</h1></div>';
+} else {
+  const ahead = DATA.upcoming.length;
+  // weeks are Sunday-Saturday; next week is always on the page so its forecast can be filled at the weekend
+  const week = (w, head, emptyText) => { const l = DATA.upcoming.filter(e => e.week === w); return l.length || emptyText ? '<h2>' + head + '</h2>' + (l.length ? l.map(e => evRow(e, 'expected')).join('') : '<div class="empty">' + emptyText + '</div>') : ''; };
+  app.innerHTML =
+    '<div class="top"><h1>כמה אנשים בהופעות</h1>' +
+    '<div class="sub">' + esc(DATA.businessName) + (DATA.capacity ? ' · קיבולת ' + esc(DATA.capacity) : '') + '. כמות ריקה = ההנחה שבשדה. אפשר לעדכן בכל רגע, ההזמנה לוקחת את הערך האחרון.</div>' +
+    '<label>מי ממלא<select id="who"><option value="">— בחרו —</option>' + DATA.reviewers.map(r => '<option>' + esc(r) + '</option>').join('') + '</select></label></div>' +
+    (DATA.missing ? '<div class="sub">' + DATA.missing + ' הופעות קרובות בלי כמות צפויה.</div>' : '') +
+    week('this', 'השבוע', ahead ? '' : 'אין הופעות השבוע.') +
+    week('next', 'שבוע הבא · ' + esc(DATA.nextWeek), 'אין הופעות בשבוע הבא.') +
+    week('later', 'אחר כך', '') +
+    '<h2>שבוע שעבר</h2>' +
+    (DATA.past.length ? DATA.past.map(e => evRow(e, 'actual')).join('') : '<div class="empty">אין הופעות בשבוע שעבר.</div>') +
+    '<h2>הוספת אירוע</h2><div class="card" id="add">' +
+    '<label>שם<input id="aTitle" maxlength="80" placeholder="למשל אירוע פרטי"></label>' +
+    '<div class="grid2"><label>תאריך<input id="aDate" type="date"></label><label>שעה<input id="aTime" type="time"></label></div>' +
+    '<label>כמה אנשים<input id="aGuests" class="num" type="number" inputmode="numeric" min="0" step="1"></label>' +
+    '<button class="btn" id="addBtn" type="button">הוספת האירוע</button></div>';
+  document.getElementById('bar').hidden = false;
+  const who = document.getElementById('who');
+  try { const s = localStorage.getItem('pilot_reviewer'); if (s && DATA.reviewers.includes(s)) who.value = s; } catch (e) {}
+  const initial = {};
+  document.querySelectorAll('.ev').forEach(el => { initial[el.dataset.id + '|' + el.dataset.f] = el.dataset.pre ? '' : el.querySelector('input').value; });
+
+  async function post(body, btn) {
+    if (!who.value) { say('בחרו מי ממלא.', 'err'); who.focus(); return null; }
+    try { localStorage.setItem('pilot_reviewer', who.value); } catch (e) {}
+    btn.disabled = true; say('שומר…');
+    try {
+      const r = await fetch(location.pathname, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({ t: DATA.t, reviewer: who.value }, body)) });
+      const j = await r.json().catch(() => ({ ok: false, error: 'תשובה לא צפויה מהשרת (' + r.status + ').' }));
+      if (!j.ok) throw new Error(j.error || 'שגיאה');
+      say(j.message || 'נשמר.', 'good');
+      return j;
+    } catch (err) { say(err.message, 'err'); return null; }
+    finally { btn.disabled = false; }
+  }
+  document.getElementById('save').addEventListener('click', async e => {
+    const rows = [];
+    document.querySelectorAll('.ev').forEach(el => {
+      const k = el.dataset.id + '|' + el.dataset.f, v = el.querySelector('input').value;
+      if (v !== initial[k]) rows.push({ id: el.dataset.id, [el.dataset.f]: v });
+    });
+    if (!rows.length) { say('אין שינויים לשמור.'); return; }
+    const j = await post({ action: 'save', rows }, e.currentTarget);
+    if (j) rows.forEach(r => { const f = 'expected' in r ? 'expected' : 'actual'; initial[r.id + '|' + f] = r[f]; });
+  });
+  document.getElementById('addBtn').addEventListener('click', async e => {
+    const ev = { title: document.getElementById('aTitle').value, date: document.getElementById('aDate').value, time: document.getElementById('aTime').value, guests: document.getElementById('aGuests').value };
+    const j = await post({ action: 'addEvent', event: ev }, e.currentTarget);
+    if (j) { say((j.message || 'נוסף.') + ' טוען מחדש…', 'good'); setTimeout(() => location.reload(), 900); }
+  });
+}
+</script>
+</body>
+</html>

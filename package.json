@@ -1,0 +1,8 @@
+{
+  "name": "kitchen-ordering-n8n",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Kitchen ordering, supplier-document reading and price control for restaurants, on n8n + Airtable + Claude",
+  "scripts": { "test": "node --test tests/*.test.js" },
+  "engines": { "node": ">=20" }
+}
